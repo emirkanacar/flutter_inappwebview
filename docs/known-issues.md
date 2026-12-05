@@ -615,6 +615,17 @@ value.
 Remaining gap: the Android missing-activity path (late reply after dispose) was exercised only through
 dispose, not with a detached activity.
 
+Android detached-activity evidence, 2026-12-05, Samsung SM-S931B, Android 17
+(API 37), WebView 158,
+`integration_test/android_dialog_detached_activity_diagnostic_test.dart`: a
+test-only channel in the example `MainActivity` detaches the plugin from the
+activity (`onDetachedFromActivityForConfigChanges`) while the engine stays
+alive. Dart answered `alert`, `confirm`, and `prompt` 1.5 s later with
+`handledByClient: false`; with no activity each dialog was cancelled
+(`confirm` `false`, `prompt` `null`) and the page script finished in 4.5 s.
+After reattaching, Dart-handled answers returned `true` and the Dart value.
+The crash buffer stayed empty. Resolved.
+
 ## 2026-11-21 Android screenshot encoder, cancellation, and PixelCopy (#2909-#2911)
 
 Upstream PRs [#2909](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2909),

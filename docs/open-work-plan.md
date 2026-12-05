@@ -92,7 +92,8 @@ any of these.
 | Toolchain and migration | [#2575](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2575), [#2574](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2574) |
 
 PRs already implemented locally (#2243, #2474, #2743, #2758, #2823,
-#2825, #2866, #2871, #2901, #2909-#2911, #2948, #2952, #2953) are tracked in the runtime register.
+#2825, #2866, #2871, #2948, #2952, #2953) are tracked in the runtime register;
+#2901 and #2909-#2911 were resolved by device runs on 2026-12-05.
 
 ## Leaving this plan
 
