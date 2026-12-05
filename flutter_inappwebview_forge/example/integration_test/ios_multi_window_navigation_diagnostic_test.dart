@@ -149,9 +149,10 @@ class _PopupDiagnosticHarnessState extends State<_PopupDiagnosticHarness> {
 }
 
 // Opt-in diagnostic for issue #2867 and the related popup evaluation fix in
-// #2776. It repeatedly attaches a windowId WebView, exercises page/custom
-// world evaluation while shouldOverrideUrlLoading is installed, races an
-// async call with navigation, and disposes the popup between cycles.
+// #2776. It repeatedly attaches a windowId WebView, checks that the page world
+// evaluates and that named worlds fail closed (#2932) while
+// shouldOverrideUrlLoading is installed, races an async call with navigation,
+// and disposes the popup between cycles.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -199,13 +200,20 @@ void main() {
           source: "window.__forge2867 = 'popup-custom-world-$cycle';",
           contentWorld: ContentWorld.world(name: 'forge2867'),
         );
+        final customWorldAsyncResult = await popup.callAsyncJavaScript(
+          functionBody: "return await Promise.resolve('popup-custom-$cycle');",
+          contentWorld: ContentWorld.world(name: 'forge2867'),
+        );
         final asyncResult = await popup.callAsyncJavaScript(
           functionBody: "return await Promise.resolve('popup-async-$cycle');",
-          contentWorld: ContentWorld.world(name: 'forge2867'),
+          contentWorld: ContentWorld.PAGE,
         );
 
         expect(pageWorldResult, 'popup-page-world-$cycle');
-        expect(customWorldResult, 'popup-custom-world-$cycle');
+        // #2932: named content worlds fail closed in popup WebViews.
+        expect(customWorldResult, isNull);
+        expect(customWorldAsyncResult, isNotNull);
+        expect(customWorldAsyncResult!.error, isNotNull);
         expect(asyncResult, isNotNull);
         expect(asyncResult!.error, isNull);
         expect(asyncResult.value, 'popup-async-$cycle');
@@ -216,7 +224,7 @@ void main() {
               window.setTimeout(function() { resolve('navigation-race'); }, 250);
             });
           ''',
-          contentWorld: ContentWorld.world(name: 'forge2867'),
+          contentWorld: ContentWorld.PAGE,
         );
         unawaited(
           popup.loadUrl(urlRequest: URLRequest(url: WebUri('about:blank'))),

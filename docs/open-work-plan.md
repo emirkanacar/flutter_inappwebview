@@ -15,11 +15,11 @@ is `OPEN`; that is historical metadata, not the local status.
 
 | Category | Export | Runtime pending | No runtime gate | Source-review closed | Host/platform boundary | Device-validated resolved | Active open |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Bugs | 98 | 56 | 1 | 1 | 15 | 1 | 24 |
+| Bugs | 98 | 53 | 1 | 1 | 15 | 4 | 24 |
 | Enhancements | 16 | 13 | 0 | 0 | 0 | 0 | 3 |
 | Unlabelled | 8 | 8 | 0 | 0 | 0 | 0 | 0 |
 | Showcase | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
-| **Total** | **125** | **77** | **1** | **1** | **15** | **1** | **30** |
+| **Total** | **125** | **74** | **1** | **1** | **15** | **4** | **30** |
 
 The status lists behind these columns are in the
 [runtime register](runtime-validation-pending.md#current-counts). Showcase
@@ -91,7 +91,7 @@ any of these.
 | Web and JavaScript bridge | [#2794](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2794), [#2792](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2792), [#2715](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2715), [#2495](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2495) |
 | Toolchain and migration | [#2575](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2575), [#2574](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2574) |
 
-PRs already implemented locally (#2243, #2474, #2743, #2758, #2771, #2823,
+PRs already implemented locally (#2243, #2474, #2743, #2758, #2823,
 #2825, #2853, #2866, #2871, #2901, #2909-#2911, #2948, #2952, #2953) are tracked in the runtime register.
 
 ## Leaving this plan

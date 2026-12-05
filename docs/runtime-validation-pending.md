@@ -13,18 +13,19 @@ the remaining gate.
 
 | Local status | Issue records | Count |
 | --- | --- | ---: |
-| Implemented or mitigated; runtime validation pending | [Issue register](#issue-register) | 77 |
+| Implemented or mitigated; runtime validation pending | [Issue register](#issue-register) | 74 |
 | Resolved locally; no runtime gate (pure Dart serialization) | [#2709](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2709) | 1 |
 | Closed by source review (no plugin-owned sink) | [#2745](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2745) | 1 |
 | Host/platform boundary (Apple/WebKit Simulator or callback limits, Android framework/provider/dependency, host app/site/Firebase config, Flutter engine/platform view) | #2570, #2584, #2598, #2636, #2659, #2680, #2688, #2698, #2713, #2723, #2727, #2753, #2796, #2815, #2831 | 15 |
-| Resolved locally; physical iOS 27 device run ([details](known-issues.md#2710-2831-and-2763--ios-fullscreen-prompt-and-multi-window-behavior)) | [#2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710) | 1 |
+| Resolved locally; physical iOS 27 device run ([details](known-issues.md#2710-2831-and-2763--ios-fullscreen-prompt-and-multi-window-behavior)) | [#2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710), [#2763](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2763), [#2787](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2787), [#2867](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2867) | 4 |
 | Open implementation or reproduction | [open work plan](open-work-plan.md) | 30 |
 | **Issue export total** (upstream `OPEN` state unchanged) | | **125** |
 
 Outside the 125-issue count:
 
-- Nine PR-only records with local implementations: #2243, #2474, #2743,
-  #2771, #2823, #2825, #2853, #2866, #2871.
+- Eight PR-only records with local implementations: #2243, #2474, #2743,
+  #2823, #2825, #2853, #2866, #2871. PR #2771 is resolved on a physical iOS 27
+  device ([details](known-issues.md#2771--ios-evaluatejavascript-receives-a-nil-frame)).
 - Post-export upstream issue #2882 and the 2026-11-21 post-export triage
   records.
 - Forge-repository and local-feature records listed under
@@ -36,12 +37,12 @@ Outside the 125-issue count:
 `#2654`, `#2660`, `#2673`, `#2685`, `#2687`, `#2690`, `#2697`, `#2700`,
 `#2703`, `#2707`, `#2711`, `#2717`, `#2718`, `#2720`, `#2721`,
 `#2725`, `#2728`, `#2733`, `#2736`, `#2737`, `#2741`, `#2752`, `#2757`,
-`#2760`, `#2762`, `#2763`, `#2778`, `#2780`, `#2782`, `#2783`, `#2787`,
+`#2760`, `#2762`, `#2778`, `#2780`, `#2782`, `#2783`,
 `#2789`, `#2791`, `#2793`, `#2797`, `#2805`, `#2811`, `#2812`, `#2813`,
 `#2814`, `#2819`, `#2826`, `#2830`, `#2834`, `#2835`, `#2837`, `#2839`,
 `#2840`, `#2841`, `#2842`, `#2843`, `#2846`, `#2848`, `#2849`, `#2850`,
-`#2852`, `#2855`, `#2856`, `#2859`, `#2861`, `#2862`, `#2863`, `#2867`,
-`#2868`, `#2872`, `#2873`, `#2875`, `#2878`, `#2880` (77).
+`#2852`, `#2855`, `#2856`, `#2859`, `#2861`, `#2862`, `#2863`,
+`#2868`, `#2872`, `#2873`, `#2875`, `#2878`, `#2880` (74).
 
 The per-issue gate is the "Required evidence" or "Remaining validation" line
 of the issue's record in `known-issues.md`.
@@ -65,8 +66,6 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2718 | A16: 10/10 mutation and flush cycles. | Android 10/provider, Play Console cookie clear. |
 | #2721 | None: display-size override restarts the AVD/A16 activity before the geometry assertion. | Android 16 display-size change with hybrid composition, OEM providers. |
 | #2757 | Pana 0.23.3 passes the corrected lint form locally. | Republished Pana 50/50 score. |
-| #2763 | iOS 26.0/26.2/27.0 Simulators and one physical iOS run. | Repeated physical iOS 15-26 popup and scene coverage. |
-| #2787 | iOS 26.2 Simulator and physical iOS: viewport returns to full height. | Custom page zoom, native `WKWebView` comparison, more devices. |
 | #2793 | Physical Android: JS-to-Dart, Dart-to-JS, typed async response. | Provider coverage; iOS, Web, Windows, macOS, Linux. |
 | #2811 | `flutter build web --wasm` for both examples. | Chrome WasmGC iframe and bridge, same-origin and cross-origin. |
 | #2819 | A16 normal fullscreen/exit; Vimeo network-loss run exits fullscreen cleanly. | Physical MediaTek GPU/surface failure and renderer teardown. |
@@ -76,7 +75,6 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2843, #2849 | Four clean API 35 installs and A16 cold-start plus 4 headless cycles. | Release/R8, broader providers. |
 | #2846 | Static migration regression. | Flutter >=3.47/AGP 9/JDK 17 built-in Kotlin; legacy AGP 8 app. |
 | #2856 | Dart payload tests. | Android API/provider matrix. |
-| #2867 | iOS 26.2 Simulator and physical iOS: 3 popup cycles. | iOS 15-26, Xcode 16/26, symbolicated crash comparison. |
 | #2878 | A16 without the `TextInput.show` workaround: keyboard returns. | Android 10/OEM. |
 | Lifecycle wave (Android 1.0.53, iOS 2.1.31, desktop/Web ownership) | iOS Simulator and physical iOS 100 cycles plus 50 KeepAlive / 50 headless transfers; API 35 emulator and physical API 36 the same. | Android renderer loss/fullscreen/IME/provider, physical iOS keyboard/scene/popup, macOS/Windows/Linux/Web target runs. |
 
@@ -87,9 +85,9 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2243 | External picker/provider matrix; Flutter APK wrapper build (blocked by the Gradle 8.13/JDK `OutgoingVariantsReportTask` failure). |
 | #2474 | Older WebView providers without WebMessageListener. |
 | #2743 | Physical API 36 reports `FOR_APP`; `NONE`/`FOR_APP`/`FOR_BROWSER` with Digital Asset Links and WebAuthn flows. |
-| #2771, #2871 | Physical iOS content-world and pre-iOS 18 `callAsyncJavaScript` runs. |
+| #2871 | Pre-iOS 18 `callAsyncJavaScript` run. |
 | #2823 | Recorder provider, permission, cancel, returned URI. |
-| #2825 | Android WebView 110+ profile separation and deletion, iOS 17+ data stores, desktop target builds. |
+| #2825 | Android WebView 110+ profile separation and deletion, desktop target builds (iOS 17+ data stores pass on physical iOS 27). |
 | #2853 | Physical iOS focus, `document.hasFocus()`, reattachment. |
 | #2866 | An associated app plus a Universal Link domain with a POST/OAuth flow. |
 

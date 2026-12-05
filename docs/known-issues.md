@@ -345,8 +345,9 @@ Evidence: iOS `test/flutter_inappwebview_ios_test.dart`, macOS
 `test/flutter_inappwebview_android_test.dart`; the iOS example builds for the
 simulator.
 
-Remaining gaps: iOS popup run (page world works, named world fails closed, no
-crash); Android camera/video upload; macOS 10.15 legacy wrapper.
+The iOS popup run passed on 2026-12-05 (page world works, named world fails
+closed, no crash; see #2867). Remaining gaps: Android camera/video upload;
+macOS 10.15 legacy wrapper.
 
 ## 2026-11-22 Windows teardown at application quit (#2884, #2956, #2957)
 
@@ -1035,6 +1036,8 @@ first default proxy rule and bypass list to arguments for newly created
 WebView2 environments. Explicit Windows `WebViewEnvironment` instances keep
 their existing options. Desktop native adapters are source-complete;
 Windows/Linux target builds and macOS runtime validation remain pending.
+
+**2026-12-05, physical iPhone 17 with iOS 27.2.1 (USB):** [`ios_container_profiles_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/ios_container_profiles_diagnostic_test.dart) passes: two containers isolate `localStorage`, and `hasContainer`/`deleteContainer` return `true`. Before this run the test always skipped (it parsed the first character of "Version 27.2.1" as the iOS major version) and built a 13-digit last UUID group, which iOS rejects, so `containerId` was ignored. The iOS 17+ part of PR #2825 is device-validated; Android profile separation and desktop target builds remain pending.
 
 | Local status | Count | Meaning |
 | --- | ---: | --- |
@@ -1853,6 +1856,8 @@ The Windows implementation resolves the Flutter asset to `data/flutter_assets/..
 
 **Status:** Hardened in iOS 2.1.22; one physical iOS multi-window run passes, while the iOS 15–26/Xcode 16/26 matrix and symbolicated comparison remain pending. **Impact:** Potential native crash or lost JavaScript callback during `window.open`/multi-window flows. **Confidence:** The issue identifies a plausible evaluation/KVO path, but the report still lacks a usable symbolicated stack trace.
 
+**2026-12-05, physical iPhone 17 with iOS 27.2.1 (USB):** [`ios_multi_window_navigation_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/ios_multi_window_navigation_diagnostic_test.dart) passes 3/3 popup cycles with no crash. The test was updated for #2932: in a popup the page world evaluates, while a named world returns `null` from `evaluateJavascript` and an error from `callAsyncJavaScript`. #2867 is marked resolved.
+
 Issue [#2867](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2867) reports different behavior across Xcode 16/26 and iOS 18/26 while a popup WebView overrides JavaScript evaluation and handles `shouldOverrideUrlLoading`. The affected popup can receive KVO/navigation callbacks before Flutter attaches its platform view, and shared popup configurations can crash when WebKit evaluates against an uninitialized content world or stale frame.
 
 **Implementation:** popup window-ID JavaScript initialization now stops until the platform view is attached, defers evaluation off KVO, deduplicates initialization per navigation, and ignores stale KVO objects after disposal. Popup `evaluateJavaScript`, `callAsyncJavaScript`, and generated content-world injections use the initialized page world across the supported iOS range, following the upstream workaround in [PR #2776](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2776). Pending native and legacy async JavaScript callbacks are also drained with a structured `WebView navigation started` error before a new provisional navigation, so the Dart future cannot remain unresolved when WebKit cancels the old document. A fresh 2026-08-10 `flutter drive` run of `ios_multi_window_navigation_diagnostic_test.dart` passes three cycles on the iPhone 17 Pro iOS 26.2 Simulator, including popup attach/dispose, page/custom-world evaluation, `shouldOverrideUrlLoading`, and an async-navigation race; no `EXC_BAD_ACCESS`, `SIGSEGV`, `SIGABRT`, or fatal Simulator log is present. This is a targeted mitigation, not proof that every Xcode 26/iOS 18 crash is resolved.
@@ -1862,6 +1867,8 @@ Issue [#2867](https://github.com/pichillilorenzo/flutter_inappwebview/issues/286
 ### #2771 — iOS `evaluateJavaScript` receives a nil frame
 
 **Status:** Fixed in iOS 2.1.2; run the iPad and multi-frame device matrix. **Impact:** WebKit can terminate the application when the content-world evaluation overload receives a nil `WKFrameInfo`. **Confidence:** Confirmed native call boundary and upstream fix.
+
+**2026-12-05, physical iPhone 17 with iOS 27.2.1 (USB):** the iOS package `content_world_evaluate_test.dart` passes (page and custom world evaluation). #2771 is marked resolved.
 
 Issue [#2771](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2771) identifies the iPad crash path as an unsafe `evaluateJavaScript(_:in:in:)` call with no frame. The Forge implementation now keeps the existing page-world popup fallback, then returns a structured `NSError` before reaching the native content-world overload when a regular WebView still has no frame. This turns a process-level WebKit failure into a reportable JavaScript evaluation error.
 
@@ -2036,6 +2043,8 @@ The Forge implementation now only clears the keyboard-adjusted state in `keyboar
 
 **Local status:** Source-fixed in iOS 2.1.20; Simulator and one physical iOS device run pass, while custom page-zoom and broader physical-device validation remain pending. **Affected scope:** iOS WebKit visual viewport and Flutter platform-view geometry. **Impact:** after an HTML keyboard was dismissed, `visualViewport.height` could remain smaller than the Flutter WebView and fixed-position page elements could appear offset from the bottom. **Confidence:** Confirmed Forge-owned path with source regression coverage, repeatable Simulator evidence, and one physical-device run.
 
+**2026-12-05, physical iPhone 17 with iOS 27.2.1 (USB):** [`ios_keyboard_viewport_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/ios_keyboard_viewport_diagnostic_test.dart) passes with a manual tap on the input: the visual viewport drops from 778 to 443 with the keyboard and returns to 778 at scale 1.0 after dismissal. The test now propagates device pointer events and waits up to 20 seconds for a real tap, because the test binding drops device taps and WebKit only shows the keyboard for a real touch. #2787 is marked resolved.
+
 This report is distinct from #2859. #2859 covers stale native `UIScrollView.contentInset` restoration; #2787 exposed a second state mismatch where UIKit restored the frame and inset but WebKit retained a keyboard-induced zoom scale and DOM viewport. The fix retains the pre-keyboard `zoomScale` and `contentOffset`, restores them after `keyboardDidHide`, and refreshes the final platform-view frame/layout so WebKit recalculates its visual viewport. Upstream PR #2860 remains associated with the separate #2859 inset regression.
 
 The opt-in diagnostic deliberately uses `resizeToAvoidBottomInset: false` and blurs the HTML input before hiding Flutter's text input channel. A fresh default-DDS iPhone 17 Pro iOS 26.2 Simulator run on 2026-08-10 measured `visualViewport.height` as `778.0 -> 435.4375 -> 778.0`, restored `visualViewport.scale` from `0.93925` to `1.0`, and returned the page offset to zero. The native frame was `402x778` before and after dismissal, with a transient `402x812` Flutter layout while the keyboard was visible. Earlier simulator reruns were inconclusive because of WebKit metrics and software-keyboard harness conditions; no product crash was captured.
@@ -2091,6 +2100,8 @@ While `WKNavigationDelegate.decidePolicyFor` waits for the Dart policy result, a
 ### #2710, #2831, and #2763 — iOS fullscreen, prompt, and multi-window behavior
 
 **Status:** #2710 was hardened in iOS 2.1.17 and is resolved: the 2026-12-05 physical iOS 27 run passed (see below); #2831 is classified as an iOS 26 WebKit boundary because the public decision delegate starts at iOS 27, and #2763 is source-fixed with the rejected-popup path validated on iOS 26.0, 26.2, and 27.0 Simulators. **Impact:** User-visible iOS regressions: fullscreen video can turn black/unresponsive, location prompts may not close, and rejected `onCreateWindow` targets could navigate the caller. **Confidence:** The targeted #2710 mitigation now passes a three-cycle seek/fullscreen Simulator diagnostic; the physical iOS/GPU symptom remains an Apple/WebKit runtime gate, while #2763 still requires the physical popup matrix.
+
+**2026-12-05, physical iPhone 17 with iOS 27.2.1 (USB):** [`ios_popup_default_handling_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/ios_popup_default_handling_diagnostic_test.dart) passes: the rejected popup does not navigate the caller. #2763 is marked resolved.
 
 [Issue #2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710) has a concrete iOS 26 report: after an inline HTML5 video is scrubbed and enters native fullscreen, playback can become black or unresponsive. The report also reproduces with `webview_flutter` and remains after testing the available inline/PiP/fullscreen settings, which points to the WebKit/GPU layer rather than a package-only path.
 

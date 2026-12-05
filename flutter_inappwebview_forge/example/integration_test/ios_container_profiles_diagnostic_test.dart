@@ -16,7 +16,9 @@ Future<void> _waitForLoad(WidgetTester tester, Completer<void> loaded) async {
 }
 
 bool _isIOS17OrNewer() {
-  final match = RegExp(r'^(\d+)').firstMatch(Platform.operatingSystemVersion);
+  // iOS reports e.g. "Version 27.2.1 (Build 24B156)", so the major version is
+  // the first number followed by a dot, not the first character.
+  final match = RegExp(r'(\d+)\.').firstMatch(Platform.operatingSystemVersion);
   return int.tryParse(match?.group(1) ?? '') != null &&
       int.parse(match!.group(1)!) >= 17;
 }
@@ -32,8 +34,15 @@ void main() {
       final firstController = Completer<InAppWebViewController>();
       final secondController = Completer<InAppWebViewController>();
       final nonce = DateTime.now().microsecondsSinceEpoch;
-      final firstSuffix = nonce.toRadixString(16).padLeft(12, '0');
-      final secondSuffix = (nonce + 1).toRadixString(16).padLeft(12, '0');
+      // The last UUID group has exactly 12 hex digits; a microsecond timestamp
+      // has 13, and an invalid UUID makes iOS ignore containerId.
+      String uuidSuffix(int value) {
+        final hex = value.toRadixString(16).padLeft(12, '0');
+        return hex.substring(hex.length - 12);
+      }
+
+      final firstSuffix = uuidSuffix(nonce);
+      final secondSuffix = uuidSuffix(nonce + 1);
       final firstContainer = '00000000-0000-4000-8000-$firstSuffix';
       final secondContainer = '00000000-0000-4000-8000-$secondSuffix';
 

@@ -49,7 +49,7 @@ const _diagnosticPage = '''
 // --dart-define=RUN_IOS_KEYBOARD_VIEWPORT_DIAGNOSTIC=true on an iOS runtime
 // where the software keyboard can be opened through the native platform view.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
     'iOS #2787 keyboard viewport diagnostic',
@@ -146,6 +146,9 @@ void main() {
       );
       final inputTapPoint =
           webViewOrigin + Offset(webViewRenderBox.size.width / 2, 220);
+      // Let a physical tap on the device reach the platform view; the test
+      // binding drops device pointer events by default.
+      binding.shouldPropagateDevicePointerEvents = true;
       await tester.tapAt(inputTapPoint);
       // Flutter's synthetic platform-view pointer does not always reach the
       // native WKWebView in an integration test. Keep the user-tap attempt,
@@ -157,7 +160,27 @@ void main() {
       await SystemChannels.textInput.invokeMethod<void>('TextInput.show');
       await tester.pump(const Duration(milliseconds: 900));
 
-      final withKeyboard = await readViewportMetrics();
+      // WebKit only presents the keyboard for a real touch. When the synthetic
+      // tap does not reach WKWebView, wait for a manual tap on the input.
+      var withKeyboard = await readViewportMetrics();
+      final beforeHeight = (before['visualViewportHeight'] as num).toDouble();
+      if (beforeHeight -
+              (withKeyboard['visualViewportHeight'] as num).toDouble() <=
+          20) {
+        debugPrint('iOS #2787: tap the text field on the device to continue.');
+        for (var attempt = 0; attempt < 80; attempt++) {
+          await tester.pump(const Duration(milliseconds: 250));
+          withKeyboard = await readViewportMetrics();
+          if (beforeHeight -
+                  (withKeyboard['visualViewportHeight'] as num).toDouble() >
+              20) {
+            await tester.pump(const Duration(milliseconds: 900));
+            withKeyboard = await readViewportMetrics();
+            break;
+          }
+        }
+      }
+      binding.shouldPropagateDevicePointerEvents = false;
       debugPrint('iOS #2787 with keyboard: $withKeyboard');
       logFlutterGeometry('with keyboard');
       final keyboardDelta =
