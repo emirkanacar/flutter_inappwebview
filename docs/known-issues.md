@@ -962,6 +962,16 @@ Runtime results and remaining gates are in the
 [runtime register](runtime-validation-pending.md#runtime-results-recorded-so-far)
 ("Lifecycle wave" row).
 
+On 2026-12-05 a Samsung SM-S931B (Android 17 / API 37, Qualcomm, WebView 158)
+passed the Android lifecycle diagnostics: 50 KeepAlive and 50 headless
+transfers (`android_lifecycle_transfer_diagnostic_test.dart`), IME after
+dispose in virtual display and hybrid composition (#2555), the Flutter keyboard
+after fullscreen exit (#2878, inset 0 to 313), and Vimeo fullscreen enter/exit
+in virtual display and hybrid composition (#2819). The #2819 runs reported
+`rendererGone=false`, so renderer loss itself was not exercised; the
+diagnostic now forwards device taps so the player can be operated by hand.
+The crash buffer stayed empty.
+
 ## Local feature and hardening records (not CSV issues)
 
 These records are outside the 125-issue export. Their remaining runtime gates

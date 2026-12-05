@@ -56,7 +56,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | Record | Passed so far | Still required |
 | --- | --- | --- |
 | #2536 | API 35 AVD and A16: nested InAppBrowser and Custom Tabs handoff (A16 logs a system IntentRedirect warning only); Samsung SM-S931B Android 17: restore/rotation. | Malformed extras, provider coverage. |
-| #2555 | API 35 AVD and A16: IME reopens after dispose, virtual display and hybrid. | Android 10, OEM. |
+| #2555 | API 35 AVD and A16: IME reopens after dispose, virtual display and hybrid; Samsung SM-S931B Android 17 the same. | Android 10, non-Samsung OEMs. |
 | #2580 | API 35 and A16: 24 rapid navigations, no OOM/ANR. | Android 10/11 OEM, back/forward. |
 | #2641, #2685 | Package tests and debug APK, no package-owned deprecation warnings; dead API <= 24 branches removed in Android 1.0.58. | API 24/29/35/36 cookies, file chooser, printing, fullscreen; clean JDK 17/21 release, AAB, publish dry-run. |
 | #2654 | iOS Simulator 100 cycles; physical iOS 4 cycles; API 35 and A16 4 cycles; Samsung SM-S931B Android 17 100 cycles. | iOS 15-26, other Android OEMs/providers. |
@@ -67,14 +67,14 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2757 | Pana 0.23.3 passes the corrected lint form locally. | Republished Pana 50/50 score. |
 | #2793 | Physical Android and physical iOS 27: JS-to-Dart, Dart-to-JS, typed async response. | Provider coverage; Web, Windows, macOS, Linux. |
 | #2811 | `flutter build web --wasm` for both examples. | Chrome WasmGC iframe and bridge, same-origin and cross-origin. |
-| #2819 | A16 normal fullscreen/exit; Vimeo network-loss run exits fullscreen cleanly. | Physical MediaTek GPU/surface failure and renderer teardown. |
+| #2819 | A16 normal fullscreen/exit; Vimeo network-loss run exits fullscreen cleanly; Samsung SM-S931B Android 17 (Qualcomm) fullscreen enter/exit in virtual display and hybrid, renderer not lost. | Physical MediaTek GPU/surface failure and renderer teardown. |
 | #2834 | Physical Android: `getHighEntropyValues` returns the configured metadata. | Request-header validation across providers. |
 | #2837 | API 35 and A16 lock/unlock keep DOM and URL. | Android 10, affected OEM/provider. |
 | #2843, #2849 | Four clean API 35 installs and A16 cold-start plus 4 headless cycles. | Release/R8, broader providers. |
 | #2846 | Static migration regression. | Flutter >=3.47/AGP 9/JDK 17 built-in Kotlin; legacy AGP 8 app. |
 | #2856 | Dart payload tests. | Android API/provider matrix. |
-| #2878 | A16 without the `TextInput.show` workaround: keyboard returns. | Android 10/OEM. |
-| Lifecycle wave (Android 1.0.53, iOS 2.1.31, desktop/Web ownership) | iOS Simulator and physical iOS 100 cycles plus 50 KeepAlive / 50 headless transfers; API 35 emulator and physical API 36 the same. | Android renderer loss/fullscreen/IME/provider, physical iOS keyboard/scene/popup, macOS/Windows/Linux/Web target runs. |
+| #2878 | A16 without the `TextInput.show` workaround: keyboard returns; Samsung SM-S931B Android 17 the same. | Android 10, non-Samsung OEMs. |
+| Lifecycle wave (Android 1.0.53, iOS 2.1.31, desktop/Web ownership) | iOS Simulator and physical iOS 100 cycles plus 50 KeepAlive / 50 headless transfers; API 35 emulator and physical API 36 the same; Samsung SM-S931B Android 17 transfers, fullscreen, and IME pass. | Android renderer loss/provider, physical iOS keyboard/scene/popup, macOS/Windows/Linux/Web target runs. |
 
 ### PR-only records
 

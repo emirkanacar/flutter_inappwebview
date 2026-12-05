@@ -106,7 +106,9 @@ Future<Object?> _addDiagnosticOverlay(InAppWebViewController controller) {
 // without that callback is evidence that the exact provider failure was not
 // reproduced.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // The run needs real taps on the Vimeo player (fullscreen, popup/menu).
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized()
+      .shouldPropagateDevicePointerEvents = true;
 
   testWidgets(
     'Android #2819 fullscreen renderer-loss diagnostic',
