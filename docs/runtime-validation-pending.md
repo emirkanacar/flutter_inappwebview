@@ -59,7 +59,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2555 | API 35 AVD and A16: IME reopens after dispose, virtual display and hybrid. | Android 10, OEM. |
 | #2580 | API 35 and A16: 24 rapid navigations, no OOM/ANR. | Android 10/11 OEM, back/forward. |
 | #2641, #2685 | Package tests and debug APK, no package-owned deprecation warnings; dead API <= 24 branches removed in Android 1.0.58. | API 24/29/35/36 cookies, file chooser, printing, fullscreen; clean JDK 17/21 release, AAB, publish dry-run. |
-| #2654 | iOS Simulator 100 cycles; physical iOS 4 cycles; API 35 and A16 4 cycles. | Repeated physical 100-cycle runs, iOS 15-26, Android API 33+/OEM. |
+| #2654 | iOS Simulator 100 cycles; physical iOS 4 cycles; API 35 and A16 4 cycles; Samsung SM-S931B Android 17 100 cycles. | iOS 15-26, other Android OEMs/providers. |
 | #2660 | Physical API 36 reports `PAYMENT_REQUEST=true`. | Android 12-16/OEM Google Pay flows, merchant config. |
 | #2687 | JDK 21 release APK installs and launches on API 35. | Clean JDK 17, provider, AAB, publish. |
 | #2690 | Platform-interface and iOS source tests. | iOS 18+ Writing Tools UI, capability fallback, `getSettings()`. |
