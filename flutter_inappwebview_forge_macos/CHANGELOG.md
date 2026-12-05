@@ -1,5 +1,7 @@
 ## Unreleased
 
+- `setSettings` applies `obscuredContentInsets` on macOS 26+; before, only the
+  initial settings did.
 - Content blockers fail closed: a rule change adds the new list before removing
   the old one, a failed compile keeps the previous rules, and the initial load
   and navigations wait for the requested rules and are cancelled if they fail

@@ -123,4 +123,17 @@ void main() {
       expect(source, contains('Unknown cookie policy'));
     },
   );
+
+  test('setSettings applies obscuredContentInsets at runtime', () {
+    // macOS 27 run: getSettings kept the initial insets after setSettings.
+    final webView = _source('InAppWebView/InAppWebView.swift');
+    final setSettings = webView.substring(
+      webView.indexOf('func setSettings(newSettings:'),
+    );
+    expect(
+      setSettings,
+      contains('newSettingsMap["obscuredContentInsets"] != nil'),
+    );
+    expect(setSettings, contains('obscuredContentInsets = insets'));
+  });
 }

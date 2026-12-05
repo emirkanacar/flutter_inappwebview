@@ -1014,6 +1014,11 @@ public class InAppWebView: WKWebView, WKUIDelegate,
             }
         }
 
+        if #available(macOS 26.0, *), newSettingsMap["obscuredContentInsets"] != nil,
+           let insets = newSettings.obscuredContentInsets {
+            obscuredContentInsets = insets
+        }
+
         self.settings = newSettings
     }
     

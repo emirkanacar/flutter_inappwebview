@@ -253,7 +253,10 @@ iOS evidence, 2026-12-05, iPhone 17, iOS 27.2.1, `integration_test/ios_settings_
 - three WebViews disposed right after creation with a new 2000-rule set did
   not crash, and a new WebView with valid rules then loaded and blocked.
 
-iOS is validated. macOS and Linux runtime runs remain
+macOS evidence, 2026-12-05, macOS 27.2.1, the same diagnostic with `-d macos`
+(example deployment target raised to 12.0 locally; Xcode 27 rejects 10.15):
+the same three checks passed (194 fetches during the swap, none got
+through). iOS and macOS are validated. The Linux runtime run remains
 ([runtime-validation-pending.md](runtime-validation-pending.md)).
 
 ## 2026-11-22 Android screenshot of a playing video (#2732)
@@ -714,8 +717,12 @@ no presenter was found. The lookup now falls back to
 `UIApplication.shared.activeKeyWindow`; after the fix both panels appeared over
 the modal, and tapping OK returned `ok` and `true`. Three cycles of
 `pauseTimers()`, a second `alert()`, then dispose left the app working.
-Remaining gap: macOS panel run and a forced Android compress failure (see
-runtime-validation-pending).
+macOS evidence, 2026-12-05, macOS 27.2.1, the same diagnostic with `-d macos`
+(example deployment target raised to 12.0 locally; Xcode 27 rejects 10.15):
+panels answered after the WebView was removed and three `pauseTimers()`
+dispose cycles passed. macOS shows panels with `NSAlert.runModal`, so the iOS
+modal-presenter case does not apply. Remaining gap: a forced Android compress
+failure (see runtime-validation-pending).
 
 ## 2026-11-21 Apple SwiftPM Flutter 3.41 baseline (#2951)
 
@@ -791,8 +798,11 @@ did not apply `obscuredContentInsets` (only creation did), so `getSettings`
 read back `EdgeInsets.zero`. `setSettings` now assigns it on iOS 26+; the
 diagnostic reads back `EdgeInsets(4, 20, 8, 30)`, and
 `flutter_inappwebview_forge_ios/test/lockdown_and_cookie_policy_test.dart`
-checks the branch. Remaining gap: the macOS 26 run and the CocoaPods-only host
-build.
+checks the branch. macOS evidence, 2026-12-05, macOS 27.2.1, the same diagnostic with `-d macos`
+(example deployment target raised to 12.0 locally; Xcode 27 rejects 10.15): the same bug; `setSettings` now assigns
+the insets on macOS 26+ too, and initial `(2, 10, 6, 12)` then `(4, 20, 8, 30)`
+read back. `flutter_inappwebview_forge_macos/test/lockdown_and_cookie_policy_test.dart`
+checks the branch. Remaining gap: the CocoaPods-only host build.
 
 ## 2026-08-21 Native WebView API gaps follow-up
 
@@ -960,19 +970,21 @@ without `ICoreWebView2Profile2`.
 **iOS evidence, 2026-12-05,** iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`:
 `deleteBrowsingDataForSite('https://www.example.com/path')` returned
 `example.com`, removed cookies of `www.` and `sub.example.com` and the page's
-localStorage, and kept `example.org`. iOS is validated; macOS, Android,
-Linux, and Windows runs remain.
+localStorage, and kept `example.org`. macOS evidence, 2026-12-05, macOS 27.2.1, the same diagnostic with `-d macos`
+(example deployment target raised to 12.0 locally; Xcode 27 rejects 10.15): same
+result. iOS and macOS are validated; Android, Linux, and Windows runs remain.
 
 ### `removeDataModifiedSince` timestamp unit
 
-**Status:** fixed; iOS validated, Linux and macOS runtime pending. iOS/macOS read the Dart
+**Status:** fixed; iOS and macOS validated, Linux runtime pending. iOS/macOS read the Dart
 millisecond timestamp as seconds, and Linux passed Unix seconds as a
 microsecond `GTimeSpan`. Both native sides are fixed without a payload change;
 Dart payload and native source-contract tests cover iOS, macOS, and Linux, and
 the glib arithmetic was checked standalone. **iOS evidence, 2026-12-05,**
 iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`: a cookie set before the cutoff was kept and
-one set after it was removed. **Required evidence:** Linux WPE run and a macOS
-run.
+one set after it was removed. macOS evidence, 2026-12-05, macOS 27.2.1, the same diagnostic with `-d macos`
+(example deployment target raised to 12.0 locally; Xcode 27 rejects 10.15): same result.
+**Required evidence:** Linux WPE run.
 
 ### Lockdown Mode and cookie policy
 
@@ -1006,7 +1018,13 @@ controller (iOS 17 `containerId`) read back `disallow` and gave an empty
 `httpCookieStore`, but the default store then also read `disallow`
 (`allow` before): on iOS 27 WebKit applies the cookie policy to every store,
 not per container. The diagnostic restores `ALLOW` on the default store.
-Remaining: macOS has the same assignment and was not run.
+macOS evidence, 2026-12-05, macOS 27.2.1, the same diagnostic with `-d macos`
+(example deployment target raised to 12.0 locally; Xcode 27 rejects 10.15):
+assigning `false` does not freeze on macOS 27 and works: a `true` page had
+`typeof WebAssembly` `undefined`, and after `setSettings(false)` plus a
+navigation it was `object` again, so macOS keeps assigning both values.
+Cookie policy (default and container store) behaved as on iOS, including the
+policy reaching the default store. macOS is validated.
 
 ### iOS `writingToolsBehavior` parsing
 

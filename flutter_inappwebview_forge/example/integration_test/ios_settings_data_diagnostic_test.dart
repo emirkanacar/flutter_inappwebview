@@ -7,7 +7,7 @@ import 'package:flutter_inappwebview_forge/flutter_inappwebview_forge.dart';
 import 'package:integration_test/integration_test.dart';
 
 // Opt-in physical-device diagnostics for iOS settings and website-data
-// records: removeDataModifiedSince timestamp unit, site-scoped browsing data
+// records (tests shared with macOS also run with `-d macos`): removeDataModifiedSince timestamp unit, site-scoped browsing data
 // deletion, cookie policy, Lockdown Mode, writingToolsBehavior and
 // obscuredContentInsets parsing, enableNativePromptDialog (PR #2901),
 // JavaScript dialogs answered after the web view is removed (PR #2943), and
@@ -16,6 +16,10 @@ const _runDiagnostic = bool.fromEnvironment('RUN_IOS_SETTINGS_DATA_DIAGNOSTIC');
 const _skip = !_runDiagnostic;
 
 const _blankPage = '<!doctype html><html><body>diagnostic</body></html>';
+
+// Tests that also apply to macOS run there with the same opt-in define.
+// _iosMajorVersion gates use iOS numbers; on macOS 26+ every gate passes.
+final _isApple = Platform.isIOS || Platform.isMacOS;
 
 int _iosMajorVersion() {
   final match = RegExp(r'(\d+)\.').firstMatch(Platform.operatingSystemVersion);
@@ -122,7 +126,7 @@ void main() {
       expect(remaining, {'older'});
       await cookieManager.deleteAllCookies();
     },
-    skip: _skip || !Platform.isIOS,
+    skip: _skip || !_isApple,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
@@ -191,7 +195,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await cookieManager.deleteAllCookies();
     },
-    skip: _skip || !Platform.isIOS,
+    skip: _skip || !_isApple,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
@@ -263,7 +267,7 @@ void main() {
         await cookieManager.deleteAllCookies();
       }
     },
-    skip: _skip || !Platform.isIOS || _iosMajorVersion() < 17,
+    skip: _skip || !_isApple || _iosMajorVersion() < 17,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
@@ -342,14 +346,15 @@ void main() {
       debugPrint(
         'iOS Lockdown fresh=$freshType locked=$locked afterFalse=$unlocked',
       );
-      // A `false` setting never freezes the app; it cannot undo Lockdown Mode
-      // on a page that already runs with it (iOS 27 WebKit limitation).
+      // A `false` setting never freezes the app. On iOS it cannot undo
+      // Lockdown Mode on a page that already runs with it (iOS 27 WebKit
+      // limitation); macOS assigns `false` and the next navigation unlocks.
       expect(freshType, 'object');
       expect(locked, 'undefined');
-      expect(unlocked, 'undefined');
+      expect(unlocked, Platform.isMacOS ? 'object' : 'undefined');
       await tester.pumpWidget(const SizedBox.shrink());
     },
-    skip: _skip || !Platform.isIOS || _iosMajorVersion() < 16,
+    skip: _skip || !_isApple || _iosMajorVersion() < 16,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
@@ -394,6 +399,31 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
     skip: _skip || !Platform.isIOS || _iosMajorVersion() < 18,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'macOS obscuredContentInsets round-trip in initial and setSettings',
+    (WidgetTester tester) async {
+      const initial = EdgeInsets.fromLTRB(2, 10, 6, 12);
+      final controller = await _pumpWebView(
+        tester,
+        baseUrl: 'https://settings.example.com/',
+        key: const ValueKey('macos-insets'),
+        settings: InAppWebViewSettings(obscuredContentInsets: initial),
+      );
+      final first = (await controller.getSettings())?.obscuredContentInsets;
+      const insets = EdgeInsets.fromLTRB(4, 20, 8, 30);
+      await controller.setSettings(
+        settings: InAppWebViewSettings(obscuredContentInsets: insets),
+      );
+      final second = (await controller.getSettings())?.obscuredContentInsets;
+      debugPrint('macOS obscuredContentInsets initial=$first set=$second');
+      expect(first, initial);
+      expect(second, insets);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    skip: _skip || !Platform.isMacOS || _iosMajorVersion() < 26,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
@@ -514,7 +544,7 @@ void main() {
         expect(callbackReturned, isTrue);
       }
     },
-    skip: _skip || !Platform.isIOS,
+    skip: _skip || !_isApple,
     timeout: const Timeout(Duration(minutes: 2)),
   );
   group('iOS PR #2928 content blockers fail closed', () {
@@ -597,7 +627,7 @@ void main() {
           reason: 'new rules in force',
         );
       },
-      skip: _skip || !Platform.isIOS,
+      skip: _skip || !_isApple,
       timeout: const Timeout(Duration(minutes: 2)),
     );
 
@@ -648,7 +678,7 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 300));
       },
-      skip: _skip || !Platform.isIOS,
+      skip: _skip || !_isApple,
       timeout: const Timeout(Duration(minutes: 2)),
     );
 
@@ -697,7 +727,7 @@ void main() {
         );
         expect(await fetchResult(controller, 'forge-blocked'), 'blocked');
       },
-      skip: _skip || !Platform.isIOS,
+      skip: _skip || !_isApple,
       timeout: const Timeout(Duration(minutes: 2)),
     );
   });
@@ -859,7 +889,7 @@ void main() {
         );
       }
     },
-    skip: _skip || !Platform.isIOS,
+    skip: _skip || !_isApple,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
@@ -952,7 +982,7 @@ void main() {
       );
       expect(await controller.evaluateJavascript(source: '1 + 1'), 2);
     },
-    skip: _skip || !Platform.isIOS,
+    skip: _skip || !_isApple,
     timeout: const Timeout(Duration(minutes: 2)),
   );
 }
