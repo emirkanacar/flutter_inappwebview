@@ -111,17 +111,39 @@ void main() {
       final initialFlutterSize = tester.getSize(find.byKey(_webViewKey));
       Map<String, dynamic>? finalGeometry;
       Size? finalFlutterSize;
+      // Host scripts wait for this line before changing the display size.
+      debugPrint('FORGE_2721_READY initialGeometry=$initialGeometry');
 
+      // Wait until the override has been seen and then the reset has brought
+      // both the Flutter and the web geometry back to the initial values.
+      Map<String, dynamic>? overriddenGeometry;
+      Size? overriddenFlutterSize;
       for (var attempt = 0; attempt < 240; attempt++) {
         await tester.pump(const Duration(milliseconds: 250));
         finalGeometry = await _readGeometry(controller);
         finalFlutterSize = tester.getSize(find.byKey(_webViewKey));
-        final resizeCount =
-            (finalGeometry['resizeCount'] as num?)?.toInt() ?? 0;
-        if (resizeCount >= 3) {
+        if (overriddenFlutterSize == null) {
+          if (finalFlutterSize != initialFlutterSize) {
+            overriddenFlutterSize = finalFlutterSize;
+            overriddenGeometry = finalGeometry;
+          }
+          continue;
+        }
+        if (finalFlutterSize == initialFlutterSize &&
+            finalGeometry['width'] == initialGeometry['width'] &&
+            finalGeometry['height'] == initialGeometry['height']) {
           break;
         }
       }
+      debugPrint(
+        'Android #2721 overridden geometry=$overriddenGeometry '
+        'flutterSize=$overriddenFlutterSize',
+      );
+      expect(
+        overriddenFlutterSize,
+        isNotNull,
+        reason: 'Run wm size 900x2000 and then wm size reset while waiting.',
+      );
 
       debugPrint(
         'Android #2721 diagnostic: initialGeometry=$initialGeometry '

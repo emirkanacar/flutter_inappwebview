@@ -36,7 +36,7 @@ Outside the 125-issue count:
 
 `#2536`, `#2555`, `#2568`, `#2580`, `#2594`, `#2600`, `#2619`, `#2641`,
 `#2654`, `#2660`, `#2673`, `#2685`, `#2687`, `#2690`, `#2697`, `#2700`,
-`#2703`, `#2707`, `#2717`, `#2718`, `#2720`, `#2721`,
+`#2703`, `#2707`, `#2717`, `#2718`, `#2720`,
 `#2725`, `#2728`, `#2733`, `#2736`, `#2737`, `#2741`, `#2752`, `#2757`,
 `#2760`, `#2762`, `#2778`, `#2780`, `#2782`, `#2783`,
 `#2789`, `#2791`, `#2793`, `#2797`, `#2805`, `#2811`, `#2812`, `#2813`,
@@ -64,7 +64,6 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2687 | JDK 21 release APK installs and launches on API 35. | Clean JDK 17, provider, AAB, publish. |
 | #2690 | Platform-interface and iOS source tests. | iOS 18+ Writing Tools UI, capability fallback, `getSettings()`. |
 | #2718 | A16: 10/10 mutation and flush cycles. | Android 10/provider, Play Console cookie clear. |
-| #2721 | None: display-size override restarts the AVD/A16 activity before the geometry assertion. | Android 16 display-size change with hybrid composition, OEM providers. |
 | #2757 | Pana 0.23.3 passes the corrected lint form locally. | Republished Pana 50/50 score. |
 | #2793 | Physical Android and physical iOS 27: JS-to-Dart, Dart-to-JS, typed async response. | Provider coverage; Web, Windows, macOS, Linux. |
 | #2811 | `flutter build web --wasm` for both examples. | Chrome WasmGC iframe and bridge, same-origin and cross-origin. |
