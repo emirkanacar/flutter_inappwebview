@@ -1,5 +1,11 @@
 ## Unreleased
 
+- `isLockdownModeEnabled: false` no longer freezes the app on iOS 27, where
+  WebKit's setter for `false` never returns. Only `true` is assigned; `false`
+  and `nil` keep WebKit's value, so `false` cannot turn off Lockdown for a
+  WebView that already has it.
+- `setSettings` applies `obscuredContentInsets` on iOS 26+; before, only the
+  initial settings did.
 - Content blockers fail closed: a rule change adds the new list before removing
   the old one, a failed compile keeps the previous rules, and the initial load
   and navigations wait for the requested rules and are cancelled if they fail

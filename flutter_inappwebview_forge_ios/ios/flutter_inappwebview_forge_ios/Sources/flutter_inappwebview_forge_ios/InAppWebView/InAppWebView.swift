@@ -1933,6 +1933,11 @@ public class InAppWebView: WKWebView, UIScrollViewDelegate, WKUIDelegate,
             applyConversationContext(newSettings.conversationContext)
         }
 
+        if #available(iOS 26.0, *), newSettingsMap["obscuredContentInsets"] != nil,
+           let insets = newSettings.obscuredContentInsets {
+            obscuredContentInsets = insets
+        }
+
         let inputAccessoryViewSettingChanged = newSettingsMap["disableInputAccessoryView"] != nil &&
             settings?.disableInputAccessoryView != newSettings.disableInputAccessoryView
         let autocorrectionSettingChanged = newSettingsMap["disableAutocorrection"] != nil &&
@@ -2731,9 +2736,15 @@ public class InAppWebView: WKWebView, UIScrollViewDelegate, WKUIDelegate,
     /// Applies the `isLockdownModeEnabled` setting to a navigation's webpage
     /// preferences. A nil setting leaves WebKit's value (the system setting)
     /// untouched.
+    ///
+    /// On iOS 27 assigning `false` to `WKWebpagePreferences.isLockdownModeEnabled`
+    /// never returns and blocks the main thread, even when the value is already
+    /// `false`. Only `true` is assigned, and only when it changes the value, so a
+    /// `false` setting keeps the current value instead of freezing the app.
     func applyLockdownMode(to preferences: WKWebpagePreferences) {
-        if #available(iOS 16.0, *), let isLockdownModeEnabled = settings?.isLockdownModeEnabled {
-            preferences.isLockdownModeEnabled = isLockdownModeEnabled
+        if #available(iOS 16.0, *), settings?.isLockdownModeEnabled == true,
+           !preferences.isLockdownModeEnabled {
+            preferences.isLockdownModeEnabled = true
         }
     }
     

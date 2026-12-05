@@ -587,8 +587,12 @@ build):
   later: no crash or error in logcat;
 - the iOS example builds for the simulator.
 
-Remaining gaps: the iOS setting was not run on a simulator or device; the
-missing-activity path (late reply after dispose) was exercised only through
+iOS evidence, 2026-12-05, iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`: with
+`enableNativePromptDialog: false` and `handledByClient: false` `prompt()`
+returned `null`; `handledByClient: true` with `CONFIRM` returned the Dart
+value.
+
+Remaining gap: the Android missing-activity path (late reply after dispose) was exercised only through
 dispose, not with a detached activity.
 
 ## 2026-11-21 Android screenshot encoder, cancellation, and PixelCopy (#2909-#2911)
@@ -688,9 +692,10 @@ example's 10.15). Android device run, 2026-11-21, Samsung SM-A165F, Android 17
 `snapshotWidth: 300` (dp at density 2.8125), and a JPEG with
 `snapshotWidth: 200, quality: 50`; 60 consecutive calls with
 `snapshotWidth: 540` all returned data, without OOM or crash, and graphics
-memory fell from 335 MB to 211 MB after the loop. Remaining gap: iOS and macOS
-panel runs and a forced Android compress failure (see
-runtime-validation-pending).
+memory fell from 335 MB to 211 MB after the loop. iOS, 2026-12-05, iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`:
+`alert`, `confirm`, and `prompt` answered after the WebView was removed
+returned normally without a crash. Remaining gap: macOS panel run and a forced
+Android compress failure (see runtime-validation-pending).
 
 ## 2026-11-21 Apple SwiftPM Flutter 3.41 baseline (#2951)
 
@@ -760,6 +765,14 @@ native lifecycle tests, and `flutter build ios --debug --no-codesign` /
 Package Manager plugin integration) pass. Runtime gate: an iOS 26+ and macOS
 26+ run that applies `obscuredContentInsets` and reads it back through
 `getSettings`, plus a CocoaPods-only host build.
+
+iOS runtime, 2026-12-05, iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`: `setSettings`
+did not apply `obscuredContentInsets` (only creation did), so `getSettings`
+read back `EdgeInsets.zero`. `setSettings` now assigns it on iOS 26+; the
+diagnostic reads back `EdgeInsets(4, 20, 8, 30)`, and
+`flutter_inappwebview_forge_ios/test/lockdown_and_cookie_policy_test.dart`
+checks the branch. Remaining gap: the macOS 26 run and the CocoaPods-only host
+build.
 
 ## 2026-08-21 Native WebView API gaps follow-up
 
@@ -924,15 +937,22 @@ built. **Required evidence:** Android providers with and without the feature;
 iOS/macOS removal of cookies, storage, IndexedDB, and service workers for the
 site and subdomains only; Linux WPE run; Windows run that returns `false`
 without `ICoreWebView2Profile2`.
+**iOS evidence, 2026-12-05,** iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`:
+`deleteBrowsingDataForSite('https://www.example.com/path')` returned
+`example.com`, removed cookies of `www.` and `sub.example.com` and the page's
+localStorage, and kept `example.org`. iOS is validated; macOS, Android,
+Linux, and Windows runs remain.
 
 ### `removeDataModifiedSince` timestamp unit
 
-**Status:** fixed; runtime validation pending. iOS/macOS read the Dart
+**Status:** fixed; iOS validated, Linux and macOS runtime pending. iOS/macOS read the Dart
 millisecond timestamp as seconds, and Linux passed Unix seconds as a
 microsecond `GTimeSpan`. Both native sides are fixed without a payload change;
 Dart payload and native source-contract tests cover iOS, macOS, and Linux, and
-the glib arithmetic was checked standalone. **Required evidence:** Linux WPE
-run and an Apple device check that older data is kept and newer data removed.
+the glib arithmetic was checked standalone. **iOS evidence, 2026-12-05,**
+iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`: a cookie set before the cutoff was kept and
+one set after it was removed. **Required evidence:** Linux WPE run and a macOS
+run.
 
 ### Lockdown Mode and cookie policy
 
@@ -947,13 +967,32 @@ JIT/WebAssembly and `false` re-enables them under system Lockdown Mode;
 `setSettings` applies on the next navigation; `DISALLOW` blocks cookies for
 default and container stores and `ALLOW` restores them.
 
+**iOS evidence and fix, 2026-12-05,** iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`.
+On iOS 27 assigning `false` to `WKWebpagePreferences.isLockdownModeEnabled`
+never returns and blocks the main thread (file probe: the log stopped at the
+setter, also when the value was already `false`); since iOS Flutter runs Dart
+on the same thread the app froze on a white screen. `applyLockdownMode` now
+assigns only `true`, and only when the value changes; `false` and `nil` keep
+WebKit's value. With this, `isLockdownModeEnabled: true` makes
+`typeof WebAssembly` `undefined`, a fresh `false` WebView has `object`, and
+`setSettings(false)` plus a navigation no longer freezes. Limitation: `false`
+cannot turn off Lockdown for a WebView that already has it, nor override system
+Lockdown Mode. Cookie policy: `DISALLOW` gave an empty `document.cookie` and
+no stored cookie, `ALLOW` restored it (default store only). Source-contract
+asserts are in `flutter_inappwebview_forge_ios/test/lockdown_and_cookie_policy_test.dart`.
+Remaining: macOS has the same assignment and was not run; container-store
+cookie policy was not run.
+
 ### iOS `writingToolsBehavior` parsing
 
-**Status:** fixed; runtime validation pending. The native setting was `Int?`,
+**Status:** fixed; iOS round-trip validated. The native setting was `Int?`,
 not visible to Objective-C, so KVC `ISettings.parse` skipped it. It is now
 parsed explicitly; a source-contract test and the Simulator build pass.
-**Required evidence:** iOS 18+ device with Apple Intelligence where `NONE` /
-`LIMITED` changes the Writing Tools UI.
+**iOS evidence, 2026-12-05,** iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`: `NONE`,
+`LIMITED`, `COMPLETE`, and `DEFAULT` set in `initialSettings` read back through
+`getSettings` (the value is a `WKWebViewConfiguration` property, so
+`setSettings` does not change it). The Writing Tools UI itself was not checked
+(needs Apple Intelligence).
 
 ### Android `warmUpRendererProcess`
 

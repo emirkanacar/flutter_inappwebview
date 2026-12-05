@@ -107,6 +107,16 @@ void main() {
           'applyLockdownMode(to: configuration.defaultWebpagePreferences)',
         ),
       );
+      // iOS 27 WebKit blocks the main thread when `false` is assigned, so
+      // only `true` is ever written.
+      expect(webView, contains('settings?.isLockdownModeEnabled == true'));
+      expect(webView, contains('preferences.isLockdownModeEnabled = true'));
+      expect(
+        webView,
+        isNot(
+          contains('preferences.isLockdownModeEnabled = isLockdownModeEnabled'),
+        ),
+      );
     },
   );
 
@@ -130,5 +140,17 @@ void main() {
         'writingToolsBehavior = settings["writingToolsBehavior"] as? Int',
       ),
     );
+  });
+
+  test('setSettings applies obscuredContentInsets at runtime', () {
+    final webView = _source('InAppWebView/InAppWebView.swift');
+    final setSettings = webView.substring(
+      webView.indexOf('func setSettings(newSettings:'),
+    );
+    expect(
+      setSettings,
+      contains('newSettingsMap["obscuredContentInsets"] != nil'),
+    );
+    expect(setSettings, contains('obscuredContentInsets = insets'));
   });
 }

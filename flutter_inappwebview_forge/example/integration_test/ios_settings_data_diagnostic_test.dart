@@ -1,0 +1,519 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_inappwebview_forge/flutter_inappwebview_forge.dart';
+import 'package:integration_test/integration_test.dart';
+
+// Opt-in physical-device diagnostics for iOS settings and website-data
+// records: removeDataModifiedSince timestamp unit, site-scoped browsing data
+// deletion, cookie policy, Lockdown Mode, writingToolsBehavior and
+// obscuredContentInsets parsing, enableNativePromptDialog (PR #2901), and
+// JavaScript dialogs answered after the web view is removed (PR #2943).
+const _runDiagnostic = bool.fromEnvironment('RUN_IOS_SETTINGS_DATA_DIAGNOSTIC');
+const _skip = !_runDiagnostic;
+
+const _blankPage = '<!doctype html><html><body>diagnostic</body></html>';
+
+int _iosMajorVersion() {
+  final match = RegExp(r'(\d+)\.').firstMatch(Platform.operatingSystemVersion);
+  return int.tryParse(match?.group(1) ?? '') ?? 0;
+}
+
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  required String reason,
+  int attempts = 100,
+}) async {
+  for (var attempt = 0; attempt < attempts && !condition(); attempt++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(condition(), isTrue, reason: reason);
+}
+
+/// Pumps a single web view and returns its controller after the first load.
+Future<InAppWebViewController> _pumpWebView(
+  WidgetTester tester, {
+  required String baseUrl,
+  String data = _blankPage,
+  InAppWebViewSettings? settings,
+  Key? key,
+  Future<JsPromptResponse?> Function(
+    InAppWebViewController controller,
+    JsPromptRequest request,
+  )?
+  onJsPrompt,
+}) async {
+  final controllerCompleter = Completer<InAppWebViewController>();
+  var loaded = false;
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: InAppWebView(
+          key: key,
+          initialData: InAppWebViewInitialData(
+            data: data,
+            baseUrl: WebUri(baseUrl),
+          ),
+          initialSettings: settings,
+          onWebViewCreated: controllerCompleter.complete,
+          onLoadStop: (controller, url) => loaded = true,
+          onJsPrompt: onJsPrompt,
+        ),
+      ),
+    ),
+  );
+  final controller = await controllerCompleter.future;
+  await _pumpUntil(tester, () => loaded, reason: 'page did not load');
+  return controller;
+}
+
+Future<Set<String>> _cookieNames(String url) async {
+  final cookies = await CookieManager.instance().getCookies(url: WebUri(url));
+  return cookies.map((cookie) => cookie.name).toSet();
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final cookieManager = CookieManager.instance();
+  final storage = WebStorageManager.instance();
+
+  testWidgets(
+    'iOS removeDataModifiedSince keeps older data and removes newer data',
+    (WidgetTester tester) async {
+      const url = 'https://modified-since.example.com/';
+      await cookieManager.deleteAllCookies();
+      expect(
+        await cookieManager.setCookie(
+          url: WebUri(url),
+          name: 'older',
+          value: '1',
+          expiresDate: DateTime.now()
+              .add(const Duration(days: 1))
+              .millisecondsSinceEpoch,
+        ),
+        isTrue,
+      );
+      await tester.pump(const Duration(seconds: 3));
+      final cutoff = DateTime.now();
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        await cookieManager.setCookie(
+          url: WebUri(url),
+          name: 'newer',
+          value: '2',
+          expiresDate: DateTime.now()
+              .add(const Duration(days: 1))
+              .millisecondsSinceEpoch,
+        ),
+        isTrue,
+      );
+      expect(await _cookieNames(url), {'older', 'newer'});
+
+      await storage.removeDataModifiedSince(
+        dataTypes: {WebsiteDataType.WKWebsiteDataTypeCookies},
+        date: cutoff,
+      );
+      final remaining = await _cookieNames(url);
+      debugPrint('iOS removeDataModifiedSince remaining=$remaining');
+      expect(remaining, {'older'});
+      await cookieManager.deleteAllCookies();
+    },
+    skip: _skip || !Platform.isIOS,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'iOS deleteBrowsingDataForSite removes only the site and its subdomains',
+    (WidgetTester tester) async {
+      const target = 'https://www.example.com/';
+      const targetSubdomain = 'https://sub.example.com/';
+      const other = 'https://www.example.org/';
+      await cookieManager.deleteAllCookies();
+
+      // Give the target site cookies and local storage, the other site a
+      // cookie only.
+      final controller = await _pumpWebView(tester, baseUrl: target);
+      await controller.evaluateJavascript(
+        source: "localStorage.setItem('forge-site', 'kept?');",
+      );
+      for (final url in [target, targetSubdomain, other]) {
+        expect(
+          await cookieManager.setCookie(
+            url: WebUri(url),
+            name: 'site',
+            value: '1',
+            expiresDate: DateTime.now()
+                .add(const Duration(days: 1))
+                .millisecondsSinceEpoch,
+          ),
+          isTrue,
+        );
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final before = await storage.fetchDataRecords(
+        dataTypes: WebsiteDataType.ALL,
+      );
+      debugPrint(
+        'iOS deleteBrowsingDataForSite before='
+        '${before.map((record) => record.displayName).toList()}',
+      );
+
+      final deleted = await storage.deleteBrowsingDataForSite(
+        site: 'https://www.example.com/path',
+      );
+      final after = await storage.fetchDataRecords(
+        dataTypes: WebsiteDataType.ALL,
+      );
+      final afterNames = after.map((record) => record.displayName).toSet();
+      debugPrint(
+        'iOS deleteBrowsingDataForSite deleted=$deleted after=$afterNames',
+      );
+      expect(deleted, 'example.com');
+      expect(afterNames, isNot(contains('example.com')));
+      expect(afterNames, contains('example.org'));
+      expect(await _cookieNames(target), isEmpty);
+      expect(await _cookieNames(targetSubdomain), isEmpty);
+      expect(await _cookieNames(other), {'site'});
+
+      final reloaded = await _pumpWebView(tester, baseUrl: target);
+      expect(
+        await reloaded.evaluateJavascript(
+          source: "localStorage.getItem('forge-site');",
+        ),
+        isNull,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await cookieManager.deleteAllCookies();
+    },
+    skip: _skip || !Platform.isIOS,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'iOS cookie policy DISALLOW blocks cookies and ALLOW restores them',
+    (WidgetTester tester) async {
+      const url = 'https://cookie-policy.example.com/';
+      await cookieManager.deleteAllCookies();
+      try {
+        expect(
+          await cookieManager.setCookiePolicy(
+            policy: HTTPCookieStorePolicy.DISALLOW,
+          ),
+          isTrue,
+        );
+        expect(
+          await cookieManager.getCookiePolicy(),
+          HTTPCookieStorePolicy.DISALLOW,
+        );
+        var controller = await _pumpWebView(
+          tester,
+          baseUrl: url,
+          key: const ValueKey('disallow'),
+        );
+        await controller.evaluateJavascript(
+          source: "document.cookie = 'blocked=1; path=/';",
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        final blockedDocument = await controller.evaluateJavascript(
+          source: 'document.cookie',
+        );
+        final blockedStore = await _cookieNames(url);
+        debugPrint(
+          'iOS cookie policy DISALLOW document=$blockedDocument '
+          'store=$blockedStore',
+        );
+        expect(blockedDocument, isEmpty);
+        expect(blockedStore, isNot(contains('blocked')));
+
+        expect(
+          await cookieManager.setCookiePolicy(
+            policy: HTTPCookieStorePolicy.ALLOW,
+          ),
+          isTrue,
+        );
+        expect(
+          await cookieManager.getCookiePolicy(),
+          HTTPCookieStorePolicy.ALLOW,
+        );
+        controller = await _pumpWebView(
+          tester,
+          baseUrl: url,
+          key: const ValueKey('allow'),
+        );
+        await controller.evaluateJavascript(
+          source: "document.cookie = 'allowed=1; path=/';",
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        final allowedDocument = await controller.evaluateJavascript(
+          source: 'document.cookie',
+        );
+        debugPrint('iOS cookie policy ALLOW document=$allowedDocument');
+        expect(allowedDocument, contains('allowed=1'));
+      } finally {
+        await cookieManager.setCookiePolicy(
+          policy: HTTPCookieStorePolicy.ALLOW,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await cookieManager.deleteAllCookies();
+      }
+    },
+    skip: _skip || !Platform.isIOS || _iosMajorVersion() < 17,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'iOS isLockdownModeEnabled true disables WebAssembly, false never freezes',
+    (WidgetTester tester) async {
+      const url = 'https://lockdown.example.com/';
+      const step = Duration(seconds: 15);
+      final fresh = await _pumpWebView(
+        tester,
+        baseUrl: 'https://lockdown-off.example.com/',
+        key: const ValueKey('lockdown-off'),
+        settings: InAppWebViewSettings(isLockdownModeEnabled: false),
+      );
+      final freshFuture = fresh.evaluateJavascript(
+        source: 'typeof WebAssembly',
+      );
+      await freshFuture;
+      await tester.pumpWidget(const SizedBox.shrink());
+      final controllerCompleter = Completer<InAppWebViewController>();
+      var loads = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: InAppWebView(
+              initialData: InAppWebViewInitialData(
+                data: _blankPage,
+                baseUrl: WebUri(url),
+              ),
+              initialSettings: InAppWebViewSettings(
+                isLockdownModeEnabled: true,
+              ),
+              onWebViewCreated: controllerCompleter.complete,
+              onLoadStart: (controller, url) =>
+                  debugPrint('iOS Lockdown onLoadStart $url'),
+              onLoadStop: (controller, url) {
+                loads++;
+                debugPrint('iOS Lockdown onLoadStop $url loads=$loads');
+              },
+              onReceivedError: (controller, request, error) => debugPrint(
+                'iOS Lockdown error ${request.url} ${error.type} '
+                '${error.description}',
+              ),
+              onWebContentProcessDidTerminate: (controller) =>
+                  debugPrint('iOS Lockdown content process terminated'),
+            ),
+          ),
+        ),
+      );
+      final controller = await controllerCompleter.future.timeout(step);
+      debugPrint('iOS Lockdown controller created');
+      await _pumpUntil(tester, () => loads >= 1, reason: 'locked load');
+      final locked = await controller
+          .evaluateJavascript(source: 'typeof WebAssembly')
+          .timeout(step);
+      debugPrint('iOS Lockdown locked=$locked');
+
+      await controller
+          .setSettings(
+            settings: InAppWebViewSettings(isLockdownModeEnabled: false),
+          )
+          .timeout(step);
+      debugPrint('iOS Lockdown setSettings done');
+      await controller
+          .loadData(
+            data: _blankPage,
+            baseUrl: WebUri('https://lockdown.example.com/next'),
+          )
+          .timeout(step);
+      debugPrint('iOS Lockdown loadData sent');
+      await _pumpUntil(tester, () => loads >= 2, reason: 'unlocked load');
+      final unlocked = await controller
+          .evaluateJavascript(source: 'typeof WebAssembly')
+          .timeout(step);
+      final freshType = await freshFuture;
+      debugPrint(
+        'iOS Lockdown fresh=$freshType locked=$locked afterFalse=$unlocked',
+      );
+      // A `false` setting never freezes the app; it cannot undo Lockdown Mode
+      // on a page that already runs with it (iOS 27 WebKit limitation).
+      expect(freshType, 'object');
+      expect(locked, 'undefined');
+      expect(unlocked, 'undefined');
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    skip: _skip || !Platform.isIOS || _iosMajorVersion() < 16,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'iOS writingToolsBehavior and obscuredContentInsets round-trip',
+    (WidgetTester tester) async {
+      // writingToolsBehavior is a WKWebViewConfiguration value, applied only
+      // when the web view is created.
+      late InAppWebViewController controller;
+      InAppWebViewSettings? settings;
+      for (final behavior in [
+        IOSWritingToolsBehavior.NONE,
+        IOSWritingToolsBehavior.LIMITED,
+        IOSWritingToolsBehavior.COMPLETE,
+        IOSWritingToolsBehavior.DEFAULT,
+      ]) {
+        controller = await _pumpWebView(
+          tester,
+          baseUrl: 'https://settings.example.com/',
+          key: ValueKey('writing-$behavior'),
+          settings: InAppWebViewSettings(writingToolsBehavior: behavior),
+        );
+        settings = await controller.getSettings();
+        debugPrint(
+          'iOS writingToolsBehavior set=$behavior '
+          'get=${settings?.writingToolsBehavior}',
+        );
+        expect(settings?.writingToolsBehavior, behavior);
+      }
+
+      if (_iosMajorVersion() >= 26) {
+        const insets = EdgeInsets.fromLTRB(4, 20, 8, 30);
+        await controller.setSettings(
+          settings: InAppWebViewSettings(obscuredContentInsets: insets),
+        );
+        settings = await controller.getSettings();
+        debugPrint(
+          'iOS obscuredContentInsets get=${settings?.obscuredContentInsets}',
+        );
+        expect(settings?.obscuredContentInsets, insets);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    skip: _skip || !Platform.isIOS || _iosMajorVersion() < 18,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'iOS PR #2901 enableNativePromptDialog false cancels unhandled prompts',
+    (WidgetTester tester) async {
+      var respond = false;
+      final controller = await _pumpWebView(
+        tester,
+        baseUrl: 'https://prompt.example.com/',
+        settings: InAppWebViewSettings(enableNativePromptDialog: false),
+        onJsPrompt: (controller, request) async {
+          if (!respond) {
+            return JsPromptResponse(handledByClient: false);
+          }
+          return JsPromptResponse(
+            handledByClient: true,
+            action: JsPromptResponseAction.CONFIRM,
+            value: 'from-dart',
+          );
+        },
+      );
+
+      Future<Object?> runPrompt() => controller
+          .callAsyncJavaScript(
+            functionBody:
+                "return await new Promise(function(resolve) { "
+                "setTimeout(function() { resolve(prompt('q', 'd')); }, 0); });",
+          )
+          .then((result) => result?.value)
+          .timeout(const Duration(seconds: 10));
+
+      final unhandled = await runPrompt();
+      respond = true;
+      final handled = await runPrompt();
+      debugPrint('iOS #2901 unhandled=$unhandled handled=$handled');
+      expect(unhandled, isNull);
+      expect(handled, 'from-dart');
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    skip: _skip || !Platform.isIOS,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  testWidgets(
+    'iOS PR #2943 dialogs answered after the web view is removed',
+    (WidgetTester tester) async {
+      for (final dialog in ['alert', 'confirm', 'prompt']) {
+        final controllerCompleter = Completer<InAppWebViewController>();
+        final dialogShown = Completer<void>();
+        final answerAfterRemoval = Completer<void>();
+        var loaded = false;
+        var callbackReturned = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: InAppWebView(
+                key: ValueKey('dialog-$dialog'),
+                initialData: InAppWebViewInitialData(
+                  data: _blankPage,
+                  baseUrl: WebUri('https://dialog.example.com/'),
+                ),
+                onWebViewCreated: controllerCompleter.complete,
+                onLoadStop: (controller, url) => loaded = true,
+                onJsAlert: (controller, request) async {
+                  dialogShown.complete();
+                  await answerAfterRemoval.future;
+                  callbackReturned = true;
+                  return JsAlertResponse(
+                    handledByClient: true,
+                    action: JsAlertResponseAction.CONFIRM,
+                  );
+                },
+                onJsConfirm: (controller, request) async {
+                  dialogShown.complete();
+                  await answerAfterRemoval.future;
+                  callbackReturned = true;
+                  return JsConfirmResponse(
+                    handledByClient: true,
+                    action: JsConfirmResponseAction.CONFIRM,
+                  );
+                },
+                onJsPrompt: (controller, request) async {
+                  dialogShown.complete();
+                  await answerAfterRemoval.future;
+                  callbackReturned = true;
+                  return JsPromptResponse(
+                    handledByClient: true,
+                    action: JsPromptResponseAction.CONFIRM,
+                    value: 'late',
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        final controller = await controllerCompleter.future;
+        await _pumpUntil(tester, () => loaded, reason: '$dialog page load');
+        await controller.evaluateJavascript(
+          source: "setTimeout(function() { $dialog('x'); }, 0); true;",
+        );
+        await _pumpUntil(
+          tester,
+          () => dialogShown.isCompleted,
+          reason: '$dialog callback',
+        );
+
+        // Remove the web view while Dart still owes the dialog an answer,
+        // then answer it.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 500));
+        answerAfterRemoval.complete();
+        await tester.pump(const Duration(seconds: 1));
+        debugPrint(
+          'iOS #2943 dialog=$dialog callbackReturned=$callbackReturned',
+        );
+        expect(callbackReturned, isTrue);
+      }
+    },
+    skip: _skip || !Platform.isIOS,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+}
