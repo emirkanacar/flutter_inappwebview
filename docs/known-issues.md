@@ -103,6 +103,14 @@ fork promotion or showcase posts with no engineering action.
   on `about:blank` reached the default `onRenderProcessGone`, which returns
   `false` and kills the app. The client now destroys once from either callback
   and returns `true`. Gate: kill the renderer (`chrome://kill`) while disposing.
+  Resolved on 2026-12-05 on a Samsung SM-S931B (Android 17/API 37, WebView
+  158.0.8127.92):
+  [`android_renderer_kill_dispose_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/android_renderer_kill_dispose_diagnostic_test.dart)
+  loads `chrome://kill` and disposes after 0-300 ms in 9 rounds. In the 0, 0,
+  and 5 ms rounds the renderer died after dispose had started; in the others
+  `onRenderProcessGone` reached Dart first. Logcat shows 9 renderer crashes in
+  the same app process, with no "wasn't handled by all associated webviews"
+  termination, and a new web view loads afterwards.
 - **iOS/macOS `callHandler` after dispose ([#2940](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2940)).** WebKit's
   `UserMessageHandler.postMessage` returns a Promise that rejects with
   `InvalidAccessError` after the handler is removed. `JavaScriptBridgeJS.swift`
