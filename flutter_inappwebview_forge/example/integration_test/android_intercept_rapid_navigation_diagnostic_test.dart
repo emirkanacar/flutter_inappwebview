@@ -138,6 +138,36 @@ void main() {
       );
       expect(interceptedUrls, isNotEmpty);
       expect(marker, 'final');
+
+      // Rapid back/forward through the same history while interception stays
+      // active: the web view must settle on a live page each time.
+      final historySize =
+          (await controller.getCopyBackForwardList())?.list?.length ?? 0;
+      expect(await controller.canGoBack(), isTrue);
+      Future<Object?> settle() async {
+        await tester.pump(const Duration(seconds: 2));
+        return controller.evaluateJavascript(
+          source: 'document.body.dataset.page',
+        );
+      }
+
+      for (var index = 0; index < 10; index++) {
+        unawaited(controller.goBack());
+      }
+      final afterBack = await settle();
+      final forwardAvailable = await controller.canGoForward();
+      for (var index = 0; index < 10; index++) {
+        unawaited(controller.goForward());
+      }
+      final afterForward = await settle();
+      debugPrint(
+        'Android #2580 back/forward: history=$historySize '
+        'afterBack=$afterBack canGoForward=$forwardAvailable '
+        'afterForward=$afterForward intercepted=${interceptedUrls.length}',
+      );
+      expect(afterBack, isNotNull);
+      expect(forwardAvailable, isTrue);
+      expect(afterForward, isNotNull);
     },
     skip: !_runDiagnostic || !Platform.isAndroid,
     timeout: const Timeout(Duration(minutes: 2)),
