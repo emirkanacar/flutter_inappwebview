@@ -2083,6 +2083,16 @@ This is directly relevant to the dependency update: the issue proposes the stabl
 
 **Implementation:** the Android plugin now requests AndroidX WebKit’s asynchronous provider startup at engine attach, waits for that callback before headless bridge/document-start registration, defers regular platform-view registration until Flutter attaches the view, retries transient script-registration failures, and waits for registration before the first load. If a provider leaves the startup callback pending, the coordinator now releases the first-load gate after a bounded five-second timeout and lets the existing bridge/document-start retry path continue. The coordinator also recreates its executor after engine detach and ignores stale startup generations during reattach. The WebKit dependency remains `1.14.0` so the package can keep its `minSdkVersion 19`; do not upgrade to 1.16.0 without deciding whether the minimum SDK can change. The opt-in profile/AOT diagnostic passes four clean installs on the API 35 AVD with WebView 124 (`created=true`, `loaded=true`, bridge and document-start values both `object`). On 2026-08-11, the opt-in [`android_headless_cold_start_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/android_headless_cold_start_diagnostic_test.dart) also passes four headless create/load/dispose cycles with an `AT_DOCUMENT_START` bridge marker (`bridgeType=object`, `bridgeAtDocumentStart=object` for every cycle); the general headless suite passes 6/6. No app `AndroidRuntime`, ANR, or native fatal was captured. Explicit headless disposal emits the known Chromium renderer exit code `-1`, matching the teardown signature tracked separately under external #2491, but the test exits 0. **Remaining validation:** run release/R8 and provider cold starts on physical Android devices, including detach/reattach cycles.
 
+On 2026-12-05 a Samsung SM-S931B (Android 17 / API 37, WebView 158) passed
+both cold-start diagnostics in profile and release builds. Profile ran each
+diagnostic three times through `flutter drive` (each run installs and
+cold-starts the app). Release (AOT with R8) built each diagnostic as an APK
+and cold-launched it five times from a force-stopped process. Every run
+created and loaded the web view (`createdAfterMs` 233-247 ms in release),
+every headless run completed four cycles, and the bridge was an `object` both
+after load and at document start. The crash buffer stayed empty. Other
+providers and older API levels remain pending.
+
 ### #2848 and #2700 — universal access from file URLs
 
 **Status:** Fixed in release 2.0.2 (Android 1.0.3). **Impact:** Security risk if enabled for untrusted or mixed local content. **Confidence:** Confirmed setting path.

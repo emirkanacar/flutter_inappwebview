@@ -70,7 +70,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2819 | A16 normal fullscreen/exit; Vimeo network-loss run exits fullscreen cleanly; Samsung SM-S931B Android 17 (Qualcomm) fullscreen enter/exit in virtual display and hybrid, renderer not lost. | Physical MediaTek GPU/surface failure and renderer teardown. |
 | #2834 | Physical Android: `getHighEntropyValues` returns the configured metadata; Android 17 / WebView 158 (Samsung SM-S931B) sends the configured low-entropy `Sec-CH-UA*` request headers. | High-entropy headers after `Accept-CH`, custom User-Agent and partial metadata, and other WebView providers. |
 | #2837 | API 35 and A16 lock/unlock keep DOM and URL; Samsung SM-S931B Android 17 the same in virtual display and hybrid. | Android 10, affected OEM/provider, long lock. |
-| #2843, #2849 | Four clean API 35 installs and A16 cold-start plus 4 headless cycles. | Release/R8, broader providers. |
+| #2843, #2849 | Four clean API 35 installs and A16 cold-start plus 4 headless cycles; Android 17 (Samsung SM-S931B) profile 3/3 and release/R8 5/5 cold starts for both diagnostics. | Broader providers and older API levels. |
 | #2846 | Static migration regression. | Flutter >=3.47/AGP 9/JDK 17 built-in Kotlin; legacy AGP 8 app. |
 | #2856 | Dart payload tests. | Android API/provider matrix. |
 | #2878 | A16 without the `TextInput.show` workaround: keyboard returns; Samsung SM-S931B Android 17 the same. | Android 10, non-Samsung OEMs. |
@@ -116,7 +116,7 @@ Details for each are in `known-issues.md`.
 
 | Track | Required evidence |
 | --- | --- |
-| Android | Physical API/provider coverage, activity restore and rotation, cold-start/AOT cycles, malformed extras, IME/fullscreen, APK/AAB checks. |
+| Android | Physical API/provider coverage, activity restore and rotation, malformed extras, IME/fullscreen, APK/AAB checks. |
 | iOS/macOS | Physical WebKit/AppKit across supported OS versions, UIScene, popup/presentation, keyboard, authentication, geolocation, SPM and CocoaPods consuming apps. |
 | Windows | WebView2 create/resize/dispose/recreate, affected runtime versions, minimize/focus, debug and release builds. |
 | Linux | WPE/WebKit build matrix, Fedora/X11/Intel frames, GL-disabled fallback, `pkg-config` configurations. |
