@@ -17,7 +17,8 @@ the remaining gate.
 | Resolved locally; no runtime gate (pure Dart serialization) | [#2709](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2709) | 1 |
 | Closed by source review (no plugin-owned sink) | [#2745](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2745) | 1 |
 | Host/platform boundary (Apple/WebKit Simulator or callback limits, Android framework/provider/dependency, host app/site/Firebase config, Flutter engine/platform view) | #2570, #2584, #2598, #2636, #2659, #2680, #2688, #2698, #2713, #2723, #2727, #2753, #2796, #2815, #2831 | 15 |
-| Open implementation or reproduction | [open work plan](open-work-plan.md) | 31 |
+| Resolved locally; physical iOS 27 device run ([details](known-issues.md#2710-2831-and-2763--ios-fullscreen-prompt-and-multi-window-behavior)) | [#2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710) | 1 |
+| Open implementation or reproduction | [open work plan](open-work-plan.md) | 30 |
 | **Issue export total** (upstream `OPEN` state unchanged) | | **125** |
 
 Outside the 125-issue count:

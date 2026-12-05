@@ -27,6 +27,7 @@ changes by date; it does not repeat their details.
 
 | Date | Change | Upstream record | Release |
 | --- | --- | --- | --- |
+| 2026-12-05 | iOS fullscreen video after seek resolved: diagnostic passes 3/3 on a physical iOS 27.2.1 device ([details](known-issues.md#2710-2831-and-2763--ios-fullscreen-prompt-and-multi-window-behavior)) | [#2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710) | Unreleased (device-validated) |
 | 2026-11-22 | Content blockers fail closed and swap add-first on iOS, macOS, Linux ([details](known-issues.md#2026-11-22-content-blockers-fail-closed-2928)) | PR #2928 | Unreleased (runtime pending) |
 | 2026-11-22 | Android `usePixelCopy` captures playing video in texture composition; draw path documented as not capturing video ([details](known-issues.md#2026-11-22-android-screenshot-of-a-playing-video-2732)) | [#2732](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2732) | Unreleased (device-validated) |
 | 2026-11-22 | macOS SwiftPM 10.15 conformance already covered; source test added ([details](known-issues.md#2026-11-22-macos-swiftpm-1015-conformance-2891)) | [#2891](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2891) | - |
