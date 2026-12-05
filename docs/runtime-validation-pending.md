@@ -69,7 +69,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2811 | `flutter build web --wasm` for both examples. | Chrome WasmGC iframe and bridge, same-origin and cross-origin. |
 | #2819 | A16 normal fullscreen/exit; Vimeo network-loss run exits fullscreen cleanly; Samsung SM-S931B Android 17 (Qualcomm) fullscreen enter/exit in virtual display and hybrid, renderer not lost. | Physical MediaTek GPU/surface failure and renderer teardown. |
 | #2834 | Physical Android: `getHighEntropyValues` returns the configured metadata. | Request-header validation across providers. |
-| #2837 | API 35 and A16 lock/unlock keep DOM and URL. | Android 10, affected OEM/provider. |
+| #2837 | API 35 and A16 lock/unlock keep DOM and URL; Samsung SM-S931B Android 17 the same in virtual display and hybrid. | Android 10, affected OEM/provider, long lock. |
 | #2843, #2849 | Four clean API 35 installs and A16 cold-start plus 4 headless cycles. | Release/R8, broader providers. |
 | #2846 | Static migration regression. | Flutter >=3.47/AGP 9/JDK 17 built-in Kotlin; legacy AGP 8 app. |
 | #2856 | Dart payload tests. | Android API/provider matrix. |
