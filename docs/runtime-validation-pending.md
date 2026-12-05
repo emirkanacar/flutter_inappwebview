@@ -13,11 +13,11 @@ the remaining gate.
 
 | Local status | Issue records | Count |
 | --- | --- | ---: |
-| Implemented or mitigated; runtime validation pending | [Issue register](#issue-register) | 74 |
+| Implemented or mitigated; runtime validation pending | [Issue register](#issue-register) | 73 |
 | Resolved locally; no runtime gate (pure Dart serialization) | [#2709](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2709) | 1 |
 | Closed by source review (no plugin-owned sink) | [#2745](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2745) | 1 |
 | Host/platform boundary (Apple/WebKit Simulator or callback limits, Android framework/provider/dependency, host app/site/Firebase config, Flutter engine/platform view) | #2570, #2584, #2598, #2636, #2659, #2680, #2688, #2698, #2713, #2723, #2727, #2753, #2796, #2815, #2831 | 15 |
-| Resolved locally; physical iOS 27 device run ([details](known-issues.md#2710-2831-and-2763--ios-fullscreen-prompt-and-multi-window-behavior)) | [#2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710), [#2763](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2763), [#2787](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2787), [#2867](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2867) | 4 |
+| Resolved locally; physical iOS 27 device run ([details](known-issues.md#2710-2831-and-2763--ios-fullscreen-prompt-and-multi-window-behavior)) | [#2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710), [#2763](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2763), [#2787](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2787), [#2867](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2867), [#2830](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2830) ([details](known-issues.md#2830--xcode-26-webauthenticationsession-availability-compile-failure)) | 5 |
 | Open implementation or reproduction | [open work plan](open-work-plan.md) | 30 |
 | **Issue export total** (upstream `OPEN` state unchanged) | | **125** |
 
@@ -39,10 +39,10 @@ Outside the 125-issue count:
 `#2725`, `#2728`, `#2733`, `#2736`, `#2737`, `#2741`, `#2752`, `#2757`,
 `#2760`, `#2762`, `#2778`, `#2780`, `#2782`, `#2783`,
 `#2789`, `#2791`, `#2793`, `#2797`, `#2805`, `#2811`, `#2812`, `#2813`,
-`#2814`, `#2819`, `#2826`, `#2830`, `#2834`, `#2835`, `#2837`, `#2839`,
+`#2814`, `#2819`, `#2826`, `#2834`, `#2835`, `#2837`, `#2839`,
 `#2840`, `#2841`, `#2842`, `#2843`, `#2846`, `#2848`, `#2849`, `#2850`,
 `#2852`, `#2855`, `#2856`, `#2859`, `#2861`, `#2862`, `#2863`,
-`#2868`, `#2872`, `#2873`, `#2875`, `#2878`, `#2880` (74).
+`#2868`, `#2872`, `#2873`, `#2875`, `#2878`, `#2880` (73).
 
 The per-issue gate is the "Required evidence" or "Remaining validation" line
 of the issue's record in `known-issues.md`.
@@ -69,7 +69,6 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2793 | Physical Android: JS-to-Dart, Dart-to-JS, typed async response. | Provider coverage; iOS, Web, Windows, macOS, Linux. |
 | #2811 | `flutter build web --wasm` for both examples. | Chrome WasmGC iframe and bridge, same-origin and cross-origin. |
 | #2819 | A16 normal fullscreen/exit; Vimeo network-loss run exits fullscreen cleanly. | Physical MediaTek GPU/surface failure and renderer teardown. |
-| #2830 | Xcode 27 iOS example build. | Xcode 26.4.1, macOS consuming app. |
 | #2834 | Physical Android: `getHighEntropyValues` returns the configured metadata. | Request-header validation across providers. |
 | #2837 | API 35 and A16 lock/unlock keep DOM and URL. | Android 10, affected OEM/provider. |
 | #2843, #2849 | Four clean API 35 installs and A16 cold-start plus 4 headless cycles. | Release/R8, broader providers. |

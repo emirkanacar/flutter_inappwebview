@@ -15,11 +15,11 @@ is `OPEN`; that is historical metadata, not the local status.
 
 | Category | Export | Runtime pending | No runtime gate | Source-review closed | Host/platform boundary | Device-validated resolved | Active open |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Bugs | 98 | 53 | 1 | 1 | 15 | 4 | 24 |
+| Bugs | 98 | 52 | 1 | 1 | 15 | 5 | 24 |
 | Enhancements | 16 | 13 | 0 | 0 | 0 | 0 | 3 |
 | Unlabelled | 8 | 8 | 0 | 0 | 0 | 0 | 0 |
 | Showcase | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
-| **Total** | **125** | **74** | **1** | **1** | **15** | **4** | **30** |
+| **Total** | **125** | **73** | **1** | **1** | **15** | **5** | **30** |
 
 The status lists behind these columns are in the
 [runtime register](runtime-validation-pending.md#current-counts). Showcase
@@ -54,7 +54,7 @@ None open.
 
 | Issues | Plan | Exit criterion |
 | --- | --- | --- |
-| [#2820](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2820), [#2672](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2672) | Reproduce Xcode 26, CMake, and Windows/Linux warning failures; pin or gate toolchain-specific settings. | Clean debug/release builds on the supported matrix; unsupported toolchains fail with a clear message. |
+| [#2820](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2820), [#2672](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2672) | Reproduce CMake and Windows/Linux warning failures; pin or gate toolchain-specific settings. | Clean debug/release builds on the supported matrix; unsupported toolchains fail with a clear message. |
 | [#2691](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2691) | Stabilize the remaining Windows build-warning and release-artifact path. | Analyze, publish dry-run, release build, and metadata checks pass without package-owned warnings. |
 | [#2788](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2788), [#2695](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2695), [#2686](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2686) | Triage vague initialization, warning, network, Safari, and packaging reports. | A reproducible command, environment, and stack trace, or a host-specific classification. |
 
