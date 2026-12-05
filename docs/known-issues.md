@@ -241,7 +241,19 @@ cancel navigations instead of loading without blocking.
 
 Evidence: `test/content_blocker_source_test.dart` in the iOS, macOS, and Linux
 packages; iOS simulator and macOS example build. Linux native build is CI only.
-Runtime validation is pending
+
+iOS evidence, 2026-12-05, iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`:
+
+- a rule blocked a no-cors `fetch` of the matching URL while another URL
+  loaded;
+- 194 fetches of a blocked URL issued every 10 ms while `setSettings` replaced
+  the rule set: none got through, and the new rule was in force afterwards;
+- an invalid rule (`url-filter: "["`) stopped the initial load (no
+  `onLoadStart`/`onLoadStop` in 3 s), and a later `loadData` was cancelled;
+- three WebViews disposed right after creation with a new 2000-rule set did
+  not crash, and a new WebView with valid rules then loaded and blocked.
+
+iOS is validated. macOS and Linux runtime runs remain
 ([runtime-validation-pending.md](runtime-validation-pending.md)).
 
 ## 2026-11-22 Android screenshot of a playing video (#2732)

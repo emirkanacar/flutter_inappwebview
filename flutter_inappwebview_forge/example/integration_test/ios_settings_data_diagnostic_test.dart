@@ -9,8 +9,9 @@ import 'package:integration_test/integration_test.dart';
 // Opt-in physical-device diagnostics for iOS settings and website-data
 // records: removeDataModifiedSince timestamp unit, site-scoped browsing data
 // deletion, cookie policy, Lockdown Mode, writingToolsBehavior and
-// obscuredContentInsets parsing, enableNativePromptDialog (PR #2901), and
-// JavaScript dialogs answered after the web view is removed (PR #2943).
+// obscuredContentInsets parsing, enableNativePromptDialog (PR #2901),
+// JavaScript dialogs answered after the web view is removed (PR #2943), and
+// content blockers failing closed (PR #2928; needs network to example.org).
 const _runDiagnostic = bool.fromEnvironment('RUN_IOS_SETTINGS_DATA_DIAGNOSTIC');
 const _skip = !_runDiagnostic;
 
@@ -516,4 +517,188 @@ void main() {
     skip: _skip || !Platform.isIOS,
     timeout: const Timeout(Duration(minutes: 2)),
   );
+  group('iOS PR #2928 content blockers fail closed', () {
+    ContentBlocker block(String pattern) => ContentBlocker(
+      trigger: ContentBlockerTrigger(urlFilter: pattern),
+      action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
+    );
+
+    // A blocked no-cors fetch rejects; an allowed one resolves with an opaque
+    // response. Needs network access to example.org.
+    Future<String?> fetchResult(
+      InAppWebViewController controller,
+      String path,
+    ) async {
+      final result = await controller.callAsyncJavaScript(
+        functionBody:
+            "try { await fetch('https://example.org/' + path + '?t=' + "
+            "Date.now(), {mode: 'no-cors', cache: 'no-store'}); "
+            "return 'loaded'; } catch (e) { return 'blocked'; }",
+        arguments: {'path': path},
+      );
+      return result?.value as String?;
+    }
+
+    testWidgets(
+      'rules block, and swapping them while requests run leaves no gap',
+      (WidgetTester tester) async {
+        final controller = await _pumpWebView(
+          tester,
+          baseUrl: 'https://example.com/',
+          key: const ValueKey('blockers-valid'),
+          settings: InAppWebViewSettings(
+            contentBlockers: [block('forge-blocked')],
+          ),
+        );
+        final blocked = await fetchResult(controller, 'forge-blocked');
+        final allowed = await fetchResult(controller, 'forge-allowed');
+        debugPrint('iOS #2928 blocked=$blocked allowed=$allowed');
+        expect(allowed, 'loaded', reason: 'network to example.org needed');
+        expect(blocked, 'blocked');
+
+        // Fetch the blocked URL in a loop while the rule set is replaced by
+        // one that still blocks it. Remove-then-compile let requests through.
+        await controller.evaluateJavascript(
+          source:
+              'window.__forgeLeaks = 0; window.__forgeTries = 0;'
+              'window.__forgeLoop = setInterval(function() {'
+              '  window.__forgeTries++;'
+              "  fetch('https://example.org/forge-blocked?t=' + Math.random(),"
+              "        {mode: 'no-cors', cache: 'no-store'})"
+              '    .then(function() { window.__forgeLeaks++; }, function() {});'
+              '}, 10);',
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        final nonce = DateTime.now().microsecondsSinceEpoch;
+        await controller.setSettings(
+          settings: InAppWebViewSettings(
+            contentBlockers: [
+              block('forge-blocked'),
+              block('forge-other-$nonce'),
+            ],
+          ),
+        );
+        await tester.pump(const Duration(seconds: 2));
+        await controller.evaluateJavascript(
+          source: 'clearInterval(window.__forgeLoop);',
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        final leaks = await controller.evaluateJavascript(
+          source: 'window.__forgeLeaks',
+        );
+        final tries = await controller.evaluateJavascript(
+          source: 'window.__forgeTries',
+        );
+        debugPrint('iOS #2928 swap tries=$tries leaks=$leaks');
+        expect(leaks, 0);
+        expect(
+          await fetchResult(controller, 'forge-other-$nonce'),
+          'blocked',
+          reason: 'new rules in force',
+        );
+      },
+      skip: _skip || !Platform.isIOS,
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    testWidgets(
+      'invalid rules stop the initial load and cancel navigations',
+      (WidgetTester tester) async {
+        final controllerCompleter = Completer<InAppWebViewController>();
+        var loadStops = 0;
+        var loadStarts = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: InAppWebView(
+                key: const ValueKey('blockers-invalid'),
+                initialData: InAppWebViewInitialData(
+                  data: _blankPage,
+                  baseUrl: WebUri('https://example.com/'),
+                ),
+                initialSettings: InAppWebViewSettings(
+                  contentBlockers: [block('[')],
+                ),
+                onWebViewCreated: controllerCompleter.complete,
+                onLoadStart: (controller, url) => loadStarts++,
+                onLoadStop: (controller, url) => loadStops++,
+              ),
+            ),
+          ),
+        );
+        final controller = await controllerCompleter.future.timeout(
+          const Duration(seconds: 15),
+        );
+        await tester.pump(const Duration(seconds: 3));
+        debugPrint(
+          'iOS #2928 invalid initial starts=$loadStarts stops=$loadStops',
+        );
+        expect(loadStops, 0, reason: 'initial load must not run');
+
+        await controller.loadData(
+          data: _blankPage,
+          baseUrl: WebUri('https://example.com/next'),
+        );
+        await tester.pump(const Duration(seconds: 3));
+        debugPrint(
+          'iOS #2928 invalid navigation starts=$loadStarts stops=$loadStops',
+        );
+        expect(loadStops, 0, reason: 'navigation must be cancelled');
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 300));
+      },
+      skip: _skip || !Platform.isIOS,
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    testWidgets(
+      'disposing during a compile does not crash',
+      (WidgetTester tester) async {
+        for (var cycle = 0; cycle < 3; cycle++) {
+          final created = Completer<void>();
+          final nonce = DateTime.now().microsecondsSinceEpoch;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: InAppWebView(
+                  key: ValueKey('blockers-dispose-$cycle'),
+                  initialData: InAppWebViewInitialData(
+                    data: _blankPage,
+                    baseUrl: WebUri('https://example.com/'),
+                  ),
+                  // A new, large rule set forces a real compile.
+                  initialSettings: InAppWebViewSettings(
+                    contentBlockers: [
+                      for (var i = 0; i < 2000; i++)
+                        block('forge-dispose-$nonce-$i'),
+                    ],
+                  ),
+                  onWebViewCreated: (_) {
+                    if (!created.isCompleted) created.complete();
+                  },
+                ),
+              ),
+            ),
+          );
+          await created.future.timeout(const Duration(seconds: 15));
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(seconds: 1));
+          debugPrint('iOS #2928 dispose during compile cycle=$cycle ok');
+        }
+        // The app is still responsive: a new WebView with valid rules loads.
+        final controller = await _pumpWebView(
+          tester,
+          baseUrl: 'https://example.com/',
+          key: const ValueKey('blockers-after-dispose'),
+          settings: InAppWebViewSettings(
+            contentBlockers: [block('forge-blocked')],
+          ),
+        );
+        expect(await fetchResult(controller, 'forge-blocked'), 'blocked');
+      },
+      skip: _skip || !Platform.isIOS,
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  });
 }
