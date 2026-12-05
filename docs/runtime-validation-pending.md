@@ -13,21 +13,22 @@ the remaining gate.
 
 | Local status | Issue records | Count |
 | --- | --- | ---: |
-| Implemented or mitigated; runtime validation pending | [Issue register](#issue-register) | 73 |
+| Implemented or mitigated; runtime validation pending | [Issue register](#issue-register) | 72 |
 | Resolved locally; no runtime gate (pure Dart serialization) | [#2709](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2709) | 1 |
 | Closed by source review (no plugin-owned sink) | [#2745](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2745) | 1 |
 | Host/platform boundary (Apple/WebKit Simulator or callback limits, Android framework/provider/dependency, host app/site/Firebase config, Flutter engine/platform view) | #2570, #2584, #2598, #2636, #2659, #2680, #2688, #2698, #2713, #2723, #2727, #2753, #2796, #2815, #2831 | 15 |
-| Resolved locally; physical iOS 27 device run ([details](known-issues.md#2710-2831-and-2763--ios-fullscreen-prompt-and-multi-window-behavior)) | [#2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710), [#2763](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2763), [#2787](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2787), [#2867](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2867), [#2830](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2830) ([details](known-issues.md#2830--xcode-26-webauthenticationsession-availability-compile-failure)) | 5 |
+| Resolved locally; physical iOS 27 device run ([details](known-issues.md#2710-2831-and-2763--ios-fullscreen-prompt-and-multi-window-behavior)) | [#2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710), [#2763](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2763), [#2787](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2787), [#2867](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2867), [#2830](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2830) ([details](known-issues.md#2830--xcode-26-webauthenticationsession-availability-compile-failure)), [#2711](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2711) ([details](known-issues.md#2711---ios-missing-plugin-error-from-a-stale-goback-call)) | 6 |
 | Open implementation or reproduction | [open work plan](open-work-plan.md) | 30 |
 | **Issue export total** (upstream `OPEN` state unchanged) | | **125** |
 
 Outside the 125-issue count:
 
-- Eight PR-only records with local implementations: #2243, #2474, #2743,
-  #2823, #2825, #2853, #2866, #2871. PR #2771 is resolved on a physical iOS 27
-  device ([details](known-issues.md#2771--ios-evaluatejavascript-receives-a-nil-frame)).
-- Post-export upstream issue #2882 and the 2026-11-21 post-export triage
-  records.
+- Seven PR-only records with local implementations: #2243, #2474, #2743,
+  #2823, #2825, #2866, #2871. PRs #2771 and #2853 are resolved on a physical
+  iOS 27 device ([#2771](known-issues.md#2771--ios-evaluatejavascript-receives-a-nil-frame),
+  [#2853](known-issues.md#pr-2853---ios-platform-view-focus-recovery)).
+- The 2026-11-21 post-export triage records. Post-export issue #2882 is
+  resolved on a physical iOS 27 device ([details](known-issues.md#2882--ios-27-canopenurl-deprecation)).
 - Forge-repository and local-feature records listed under
   [Records outside the CSV export](#records-outside-the-csv-export).
 
@@ -35,14 +36,14 @@ Outside the 125-issue count:
 
 `#2536`, `#2555`, `#2568`, `#2580`, `#2594`, `#2600`, `#2619`, `#2641`,
 `#2654`, `#2660`, `#2673`, `#2685`, `#2687`, `#2690`, `#2697`, `#2700`,
-`#2703`, `#2707`, `#2711`, `#2717`, `#2718`, `#2720`, `#2721`,
+`#2703`, `#2707`, `#2717`, `#2718`, `#2720`, `#2721`,
 `#2725`, `#2728`, `#2733`, `#2736`, `#2737`, `#2741`, `#2752`, `#2757`,
 `#2760`, `#2762`, `#2778`, `#2780`, `#2782`, `#2783`,
 `#2789`, `#2791`, `#2793`, `#2797`, `#2805`, `#2811`, `#2812`, `#2813`,
 `#2814`, `#2819`, `#2826`, `#2834`, `#2835`, `#2837`, `#2839`,
 `#2840`, `#2841`, `#2842`, `#2843`, `#2846`, `#2848`, `#2849`, `#2850`,
 `#2852`, `#2855`, `#2856`, `#2859`, `#2861`, `#2862`, `#2863`,
-`#2868`, `#2872`, `#2873`, `#2875`, `#2878`, `#2880` (73).
+`#2868`, `#2872`, `#2873`, `#2875`, `#2878`, `#2880` (72).
 
 The per-issue gate is the "Required evidence" or "Remaining validation" line
 of the issue's record in `known-issues.md`.
@@ -62,11 +63,10 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2660 | Physical API 36 reports `PAYMENT_REQUEST=true`. | Android 12-16/OEM Google Pay flows, merchant config. |
 | #2687 | JDK 21 release APK installs and launches on API 35. | Clean JDK 17, provider, AAB, publish. |
 | #2690 | Platform-interface and iOS source tests. | iOS 18+ Writing Tools UI, capability fallback, `getSettings()`. |
-| #2711 | iOS 26.2 Simulator 4 cycles, no missing-plugin failure. | Physical scene reattachment, stale-controller sequence. |
 | #2718 | A16: 10/10 mutation and flush cycles. | Android 10/provider, Play Console cookie clear. |
 | #2721 | None: display-size override restarts the AVD/A16 activity before the geometry assertion. | Android 16 display-size change with hybrid composition, OEM providers. |
 | #2757 | Pana 0.23.3 passes the corrected lint form locally. | Republished Pana 50/50 score. |
-| #2793 | Physical Android: JS-to-Dart, Dart-to-JS, typed async response. | Provider coverage; iOS, Web, Windows, macOS, Linux. |
+| #2793 | Physical Android and physical iOS 27: JS-to-Dart, Dart-to-JS, typed async response. | Provider coverage; Web, Windows, macOS, Linux. |
 | #2811 | `flutter build web --wasm` for both examples. | Chrome WasmGC iframe and bridge, same-origin and cross-origin. |
 | #2819 | A16 normal fullscreen/exit; Vimeo network-loss run exits fullscreen cleanly. | Physical MediaTek GPU/surface failure and renderer teardown. |
 | #2834 | Physical Android: `getHighEntropyValues` returns the configured metadata. | Request-header validation across providers. |
@@ -87,7 +87,6 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2871 | Pre-iOS 18 `callAsyncJavaScript` run. |
 | #2823 | Recorder provider, permission, cancel, returned URI. |
 | #2825 | Android WebView 110+ profile separation and deletion, desktop target builds (iOS 17+ data stores pass on physical iOS 27). |
-| #2853 | Physical iOS focus, `document.hasFocus()`, reattachment. |
 | #2866 | An associated app plus a Universal Link domain with a POST/OAuth flow. |
 
 ### Records outside the CSV export
@@ -106,7 +105,6 @@ Details for each are in `known-issues.md`.
 | JavaScript panel answers and Android screenshot robustness, 2026-11-21 ([details](known-issues.md#2026-11-21-javascript-panel-answers-and-android-screenshot-robustness-2943-2908)): iOS/macOS PR #2943, Android PR #2908 | iOS `alert`/`confirm`/`prompt` while another controller is presented and after the web view is released; paused-timers alert then dispose; macOS equivalents; Android forced compress failure. Android `snapshotWidth` and repeated captures passed on a device on 2026-11-21. |
 | Linux containers on WPE WebKit 2.0, 2026-11-21 ([details](known-issues.md#2026-11-21-linux-and-windows-cmake-plugin-target-name)) | Two `containerId` values keep separate cookies and storage; incognito stays ephemeral. |
 | Post-export upstream fixes, 2026-11-21 ([details](known-issues.md#2026-11-21-post-export-upstream-triage-2884-2958)): Android #2893, #2945; iOS/macOS #2940; Linux PR #2898, #2912, #2913; Windows #2896, PR #2938 (callHandler, cursor coalescing); Android PR #2954; Web #2955; PR #2900 (Dart only) | Android provider/renderer-kill runs, dispose with in-flight intercepted requests; Apple post-dispose `callHandler`; Linux WPE 2.54 and older builds, gtest, TLS PROCEED/CANCEL; MSVC build, WebView close loop, hover exit and click after a fast move; Web browser smoke test. |
-| #2882 iOS 27 `canOpenURL` replacement (iOS 2.1.33) | `openWithSystemBrowser` on iOS 27, plus an unopenable URL returning `cannot be opened!`. |
 | Web `Sandbox.ALLOW_ALL` (Web 1.0.5) | Browser: no `sandbox` attribute for `ALLOW_ALL`, empty `sandbox` for `ALLOW_NONE`. |
 | Android example build directory (Forge PR #1) | `flutter build apk --debug` in the Android example on Flutter 3.44.8. |
 | Xcode 27 / Swift 6.4 build (Forge #2; iOS 2.1.36, macOS 1.1.11) | iOS 26+/macOS 26+ `obscuredContentInsets` round trip; CocoaPods-only host build. |

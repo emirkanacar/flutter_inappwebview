@@ -1081,7 +1081,9 @@ Windows/Linux target builds and macOS runtime validation remain pending.
 
 #### #2711 - iOS missing-plugin error from a stale `goBack()` call
 
-**Local status:** Implemented locally; runtime validation pending. **Affected package:** iOS Dart controller and native platform-view channel lifecycle. **Impact:** the upstream report contains a production `MissingPluginException` for `goBack` on the WebView channel, affecting a reported subset of users after navigation/back handling. **Root cause boundary:** native `ChannelDelegate.dispose()` removes the method handler while a Dart controller can remain reachable during scene/platform-view teardown. **Fix:** iOS `goBack()` now catches only `MissingPluginException` from that stale channel path and treats it as an idempotent no-op; normal native errors remain unchanged. The regression test fails against the original implementation and passes after the fix. iOS package tests (2/2), SwiftPM manifest validation, and the iOS Simulator build pass. The iPhone 17 Pro disposal diagnostic now accepts the safe `WebView navigation started` result as well as `WebView disposed` and completes four teardown cycles without a missing-plugin failure or app crash. **Required evidence:** run a #2711-specific physical/device matrix with `PopScope`, scene background/foreground, platform-view removal/recreation, stale-controller calls, and channel/engine reattachment tracing.
+**Local status:** Resolved; physical iOS 27 device run passes. **Affected package:** iOS Dart controller and native platform-view channel lifecycle. **Impact:** the upstream report contains a production `MissingPluginException` for `goBack` on the WebView channel, affecting a reported subset of users after navigation/back handling. **Root cause boundary:** native `ChannelDelegate.dispose()` removes the method handler while a Dart controller can remain reachable during scene/platform-view teardown. **Fix:** iOS `goBack()` now catches only `MissingPluginException` from that stale channel path and treats it as an idempotent no-op; normal native errors remain unchanged. The regression test fails against the original implementation and passes after the fix. iOS package tests (2/2), SwiftPM manifest validation, and the iOS Simulator build pass. The iPhone 17 Pro disposal diagnostic now accepts the safe `WebView navigation started` result as well as `WebView disposed` and completes four teardown cycles without a missing-plugin failure or app crash. **Required evidence:** run a #2711-specific physical/device matrix with `PopScope`, scene background/foreground, platform-view removal/recreation, stale-controller calls, and channel/engine reattachment tracing.
+
+**2026-12-05, physical iPhone 17 with iOS 27.2.1 (USB):** [`ios_runtime_records_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/ios_runtime_records_diagnostic_test.dart) passes 4/4 cycles: an app background/foreground transition, then `goBack()` sent while the platform view is torn down, completes without `MissingPluginException` or a crash. Calling a controller after Dart disposal stays a debug-mode assertion by design.
 
 #### #2814 - Windows child-window teardown
 
@@ -1315,7 +1317,9 @@ JavaScript-to-Dart events, Dart-to-JavaScript dispatch, and an asynchronous
 typed handler response. It used `--no-uninstall`, so the existing app install
 was preserved.
 
-**Required validation:** broader Android provider coverage, plus iOS, Web,
+**2026-12-05, physical iPhone 17 with iOS 27.2.1 (USB):** [`ios_runtime_records_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/ios_runtime_records_diagnostic_test.dart) passes JS-to-Dart and Dart-to-JS events and a typed JSON handler response.
+
+**Required validation:** broader Android provider coverage, plus Web,
 Windows, macOS, and Linux examples
 must verify bridge readiness, event ordering, listener removal, page reload,
 disposal, handler exceptions, JSON-compatible payloads, and backpressure under
@@ -1587,8 +1591,8 @@ environment does not provide the target Flutter/AGP 9 matrix.
 
 ### PR #2853 - iOS platform-view focus recovery
 
-**Local status:** Implemented in iOS 2.1.25 and root 2.1.52; physical focus
-validation pending. **Impact:** `requestFocus()` could return `false` and leave
+**Local status:** Implemented in iOS 2.1.25 and root 2.1.52; resolved on a
+physical iOS 27 device. **Impact:** `requestFocus()` could return `false` and leave
 `document.hasFocus()` false when an iOS WebView was embedded as a Flutter
 platform view. **Confidence:** Confirmed native responder-selection path in
 the upstream PR and the Forge implementation.
@@ -1603,6 +1607,13 @@ reattachment, verify `document.hasFocus()` and window focus events without a
 physical tap, and compare iOS 15-26 device behavior with a minimal native
 `WKWebView`. PR #2853 remains open upstream; no upstream state or comment was
 changed.
+
+**2026-12-05, physical iPhone 17 with iOS 27.2.1 (USB):** [`ios_runtime_records_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/ios_runtime_records_diagnostic_test.dart) passes 3/3 keepAlive detach/reattach cycles: `requestFocus()` returns
+`true`, `document.hasFocus()` is `true`, and a window `focus` event fires each
+cycle, with no tap. Right after `onWebViewCreated` of a reattached WebView,
+`requestFocus()` returns `false` because the `WKWebView` joins a window one
+frame later and UIKit refuses first responder without a window; it returns
+`true` once attached.
 
 ### #2873 — Restrict `FileProvider` paths
 
@@ -1979,7 +1990,7 @@ The Forge Android client now lets HTTP/HTTPS main-frame navigations continue thr
 
 ### #2882 — iOS 27 `canOpenURL` deprecation
 
-**Local status:** Implemented in iOS 2.1.33 and root 2.1.74; iOS 27 Simulator/device open-URL validation pending. **Affected scope:** iOS `InAppBrowser.openWithSystemBrowser` native path. **Impact:** compiling against the iOS 27 SDK warns on `UIApplication.canOpenURL`, and that pre-check can also false-negative custom schemes that are not listed in `LSApplicationQueriesSchemes`. **Confidence:** Confirmed plugin call site; the Dart API, MethodChannel payload, and macOS `NSWorkspace.open` path are unchanged.
+**Local status:** Implemented in iOS 2.1.33 and root 2.1.74; resolved on a physical iOS 27 device. **Affected scope:** iOS `InAppBrowser.openWithSystemBrowser` native path. **Impact:** compiling against the iOS 27 SDK warns on `UIApplication.canOpenURL`, and that pre-check can also false-negative custom schemes that are not listed in `LSApplicationQueriesSchemes`. **Confidence:** Confirmed plugin call site; the Dart API, MethodChannel payload, and macOS `NSWorkspace.open` path are unchanged.
 
 Issue [#2882](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2882) is not in the supplied 125-issue CSV snapshot. The only `canOpenURL` call site was `InAppBrowserManager.openWithSystemBrowser`, which force-unwrapped the URL, rejected the channel when `canOpenURL` returned false, then fire-and-forget `open`/`openURL` and always completed `true`. The iOS 15 deployment target already made the iOS 10 `openURL` branch dead.
 
@@ -1988,6 +1999,8 @@ The Forge implementation now parses the URL with optional binding, calls `UIAppl
 iOS package source-contract tests, `swift package dump-package`, and `flutter build ios --debug --no-codesign` for the iOS example against Xcode 27 / iOS 27.0 SDK pass.
 
 **Remaining validation:** run `InAppBrowser.openWithSystemBrowser(url: https://flutter.dev)` on an iOS 27 Simulator or device, and confirm a malformed or unopenable URL still returns `cannot be opened!`.
+
+**2026-12-05, physical iPhone 17 with iOS 27.2.1 (USB):** [`ios_runtime_records_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/ios_runtime_records_diagnostic_test.dart) passes: `https://flutter.dev` opens in Safari and the call completes, and an unregistered custom scheme throws `PlatformException` with `cannot be opened!`.
 
 ### #2728 — Android 15 deprecated system-bar APIs
 

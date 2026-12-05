@@ -15,11 +15,11 @@ is `OPEN`; that is historical metadata, not the local status.
 
 | Category | Export | Runtime pending | No runtime gate | Source-review closed | Host/platform boundary | Device-validated resolved | Active open |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Bugs | 98 | 52 | 1 | 1 | 15 | 5 | 24 |
+| Bugs | 98 | 51 | 1 | 1 | 15 | 6 | 24 |
 | Enhancements | 16 | 13 | 0 | 0 | 0 | 0 | 3 |
 | Unlabelled | 8 | 8 | 0 | 0 | 0 | 0 | 0 |
 | Showcase | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
-| **Total** | **125** | **73** | **1** | **1** | **15** | **5** | **30** |
+| **Total** | **125** | **72** | **1** | **1** | **15** | **6** | **30** |
 
 The status lists behind these columns are in the
 [runtime register](runtime-validation-pending.md#current-counts). Showcase
@@ -92,7 +92,7 @@ any of these.
 | Toolchain and migration | [#2575](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2575), [#2574](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2574) |
 
 PRs already implemented locally (#2243, #2474, #2743, #2758, #2823,
-#2825, #2853, #2866, #2871, #2901, #2909-#2911, #2948, #2952, #2953) are tracked in the runtime register.
+#2825, #2866, #2871, #2901, #2909-#2911, #2948, #2952, #2953) are tracked in the runtime register.
 
 ## Leaving this plan
 
