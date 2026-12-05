@@ -997,14 +997,15 @@ cookie policy was not run.
 
 ### iOS `writingToolsBehavior` parsing
 
-**Status:** fixed; iOS round-trip validated. The native setting was `Int?`,
+**Status:** fixed; iOS validated (round trip and UI). The native setting was `Int?`,
 not visible to Objective-C, so KVC `ISettings.parse` skipped it. It is now
 parsed explicitly; a source-contract test and the Simulator build pass.
 **iOS evidence, 2026-12-05,** iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`: `NONE`,
 `LIMITED`, `COMPLETE`, and `DEFAULT` set in `initialSettings` read back through
 `getSettings` (the value is a `WKWebViewConfiguration` property, so
-`setSettings` does not change it). The Writing Tools UI itself was not checked
-(needs Apple Intelligence).
+`setSettings` does not change it). Writing Tools UI, 2026-12-05, same device
+with Apple Intelligence, manual check in the same diagnostic: the edit menu of
+a selected word offers Writing Tools for `COMPLETE` and not for `NONE`.
 
 ### Android `warmUpRendererProcess`
 

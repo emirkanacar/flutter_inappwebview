@@ -701,4 +701,98 @@ void main() {
       timeout: const Timeout(Duration(minutes: 2)),
     );
   });
+
+  // Manual: double-tap a word in each text box so the edit menu opens. The
+  // NONE box must not offer Writing Tools; the COMPLETE box must. Needs
+  // Apple Intelligence on the device. Capture the screen while the menus are
+  // open (`xcrun devicectl device capture screenshot`).
+  testWidgets(
+    'iOS writingToolsBehavior NONE hides and COMPLETE shows Writing Tools',
+    (WidgetTester tester) async {
+      if (_iosMajorVersion() < 18) return;
+      // Live test bindings drop real touches unless told to forward them.
+      final binding = tester.binding;
+      if (binding is LiveTestWidgetsFlutterBinding) {
+        binding.shouldPropagateDevicePointerEvents = true;
+      }
+      const page =
+          '<!doctype html><html><head><meta name="viewport" '
+          'content="width=device-width"></head><body style="font-size:20px">'
+          '<textarea id="t" style="width:95%;height:120px;font-size:20px">'
+          'This is a short paragraph that Writing Tools can rewrite or '
+          'proofread for you.</textarea><script>'
+          'window.__sel = false;'
+          "document.addEventListener('selectionchange', function() {"
+          '  var t = document.getElementById("t");'
+          '  if (t.selectionEnd > t.selectionStart) window.__sel = true;'
+          '});</script></body></html>';
+      final controllers = <IOSWritingToolsBehavior, InAppWebViewController>{};
+      Widget box(IOSWritingToolsBehavior behavior) => Expanded(
+        child: Column(
+          children: [
+            Text('writingToolsBehavior: $behavior'),
+            Expanded(
+              child: InAppWebView(
+                key: ValueKey('writing-ui-$behavior'),
+                initialData: InAppWebViewInitialData(
+                  data: page,
+                  baseUrl: WebUri('https://example.com/'),
+                ),
+                initialSettings: InAppWebViewSettings(
+                  writingToolsBehavior: behavior,
+                ),
+                onLoadStop: (controller, url) =>
+                    controllers[behavior] = controller,
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SafeArea(
+              child: Column(
+                children: [
+                  box(IOSWritingToolsBehavior.NONE),
+                  const Divider(thickness: 4),
+                  box(IOSWritingToolsBehavior.COMPLETE),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await _pumpUntil(
+        tester,
+        () => controllers.length == 2,
+        reason: 'pages did not load',
+      );
+      debugPrint('WRITING_TOOLS_READY: select a word in each box');
+      final selected = <IOSWritingToolsBehavior>{};
+      for (var i = 0; i < 900 && selected.length < 2; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (i % 5 != 0) continue;
+        for (final entry in controllers.entries) {
+          if (selected.contains(entry.key)) continue;
+          final value = await entry.value.evaluateJavascript(
+            source: 'window.__sel',
+          );
+          if (value == true) {
+            selected.add(entry.key);
+            debugPrint('WRITING_TOOLS_SELECTED ${entry.key}');
+          }
+        }
+      }
+      // Keep the last menu on screen for the capture.
+      await tester.pump(const Duration(seconds: 8));
+      // The binding asserts that the test restores the flag.
+      if (binding is LiveTestWidgetsFlutterBinding) {
+        binding.shouldPropagateDevicePointerEvents = false;
+      }
+      expect(selected.length, 2, reason: 'select text in both boxes');
+    },
+    skip: _skip || !Platform.isIOS,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }

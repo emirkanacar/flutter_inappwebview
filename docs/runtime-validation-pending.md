@@ -112,7 +112,6 @@ Details for each are in `known-issues.md`.
 | Browsing data deletion (root 2.1.80 line) | Android providers with and without `DELETE_BROWSING_DATA`; macOS site and subdomain removal; Linux WPE and Windows WebView2 builds. iOS passed on iOS 27 on 2026-12-05 ([details](known-issues.md#browsing-data-deletion)). |
 | `removeDataModifiedSince` timestamp unit | Linux WPE run; macOS run. iOS passed on iOS 27 on 2026-12-05 ([details](known-issues.md#removedatamodifiedsince-timestamp-unit)). |
 | Lockdown Mode and cookie policy (root 2.1.80 line) | macOS 13+ Lockdown and macOS 14+ cookie policy; container-store cookie policy. iOS passed on iOS 27 on 2026-12-05 after a fix for the iOS 27 `false` setter freeze ([details](known-issues.md#lockdown-mode-and-cookie-policy)). |
-| iOS `writingToolsBehavior` parsing | Writing Tools UI on a device with Apple Intelligence. Value round trip passed on iOS 27 on 2026-12-05. |
 | Android `warmUpRendererProcess` (root 2.1.80 line) | Provider with the feature starts a renderer early; provider without returns `false`. |
 | Windows context menu (Windows 1.0.17) | Windows WebView2 build: custom items, hidden defaults, menu types, `disableContextMenu`. |
 | Native WebView API gaps (root 2.1.76, 2.1.77) | Providers with `MUTE_AUDIO`, NavigationListener, PRECONNECT, WEBVIEW_BUILDER, BFCache settings; real downloads; cookie observers; iOS 26 helpers. |
