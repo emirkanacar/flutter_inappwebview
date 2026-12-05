@@ -25,6 +25,7 @@ void main() {
       final controllerCompleter = Completer<InAppWebViewController>();
       final resultCompleter = Completer<Object?>();
       var loaded = false;
+      final probeHeaders = Completer<Map<String, String>>();
       final settings = InAppWebViewSettings();
       settings.userAgentMetadata = {
         'brandVersionList': [
@@ -65,6 +66,16 @@ void main() {
               },
               onLoadStop: (controller, url) {
                 loaded = true;
+              },
+              // Records the request headers WebView attaches to a subresource
+              // so the Client Hints request headers can be compared with the
+              // configured metadata.
+              shouldInterceptRequest: (controller, request) async {
+                if (request.url.path == '/forge-ch-probe' &&
+                    !probeHeaders.isCompleted) {
+                  probeHeaders.complete(request.headers ?? const {});
+                }
+                return null;
               },
             ),
           ),
@@ -108,6 +119,31 @@ void main() {
       expect(metadata['model'], 'ForgeDevice');
       expect(metadata['mobile'], true);
       expect(metadata['fullVersionList'], isA<List>());
+
+      await controller.evaluateJavascript(
+        source: "fetch('https://example.com/forge-ch-probe').catch(() => {});",
+      );
+      final headers = await probeHeaders.future.timeout(
+        const Duration(seconds: 10),
+      );
+      final lower = {
+        for (final entry in headers.entries)
+          entry.key.toLowerCase(): entry.value,
+      };
+      debugPrint('Android #2834 request headers: $lower');
+      expect(lower['user-agent'], isNotNull);
+      final chPlatform = lower['sec-ch-ua-platform'];
+      if (chPlatform != null) {
+        expect(chPlatform, contains('ForgeOS'));
+      }
+      final chBrands = lower['sec-ch-ua'];
+      if (chBrands != null) {
+        expect(chBrands, contains('ForgeBrowser'));
+      }
+      final chMobile = lower['sec-ch-ua-mobile'];
+      if (chMobile != null) {
+        expect(chMobile, '?1');
+      }
     },
     skip: !_runDiagnostic || !Platform.isAndroid,
     timeout: const Timeout(Duration(minutes: 1)),

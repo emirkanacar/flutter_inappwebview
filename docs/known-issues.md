@@ -1721,7 +1721,14 @@ This is a metadata customization API, not a guarantee that all Client Hints
 headers can be suppressed: Chromium and the installed WebView still control
 final header generation. **Runtime evidence:** the 2026-08-12 physical Android
 diagnostic confirmed the configured platform, platform version, model, mobile
-state, and full version list through `navigator.userAgentData`.
+state, and full version list through `navigator.userAgentData`. On
+2026-12-05 a Samsung SM-S931B (Android 17, WebView 158) passed the same
+diagnostic, and a `fetch` subresource seen in `shouldInterceptRequest` carried
+`sec-ch-ua: "ForgeBrowser";v="99"`, `sec-ch-ua-platform: "ForgeOS"`, and
+`sec-ch-ua-mobile: ?1`, so the configured metadata reaches the request
+headers on the current Google WebView. High-entropy request headers (sent only
+after `Accept-CH`), custom User-Agent strings, partial metadata, and other
+providers were not covered.
 **Required validation:** Android 12-16 with current
 Google WebView and representative OEM providers, comparing configured
 metadata with request headers and `navigator.userAgentData`, including custom
