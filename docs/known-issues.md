@@ -357,6 +357,13 @@ Ported:
   passed. Fixed on iOS and macOS. Android already used `Captures/` (#2873); the
   public `Pictures/` and `Movies/` mappings were for pre-N Android and are
   removed (minSdk 24).
+  On 2026-12-05 a Samsung SM-S931B (Android 17 / API 37, WebView 158) passed
+  `android_camera_capture_upload_diagnostic_test.dart`. With CAMERA granted,
+  `<input capture>` opened the camera directly, and both the captured photo
+  (`image/jpeg`, 2.47 MB) and the recorded video (`video/mp4`, 2.30 MB)
+  reached the page as one non-empty file each, served through the
+  `Captures/`-only `FileProvider` mapping. No crash was logged. The fallback
+  without CAMERA (document picker) and other camera apps were not covered.
 
 Already covered: #2930 (Linux theme color guarded by
 `WEBKIT_CHECK_VERSION(2, 50, 0)`) and the MSVC part of #2914.
