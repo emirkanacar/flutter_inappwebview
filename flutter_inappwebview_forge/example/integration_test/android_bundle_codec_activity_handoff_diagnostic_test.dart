@@ -12,6 +12,20 @@ const _runDiagnostic = bool.fromEnvironment(
   'RUN_ANDROID_BUNDLE_CODEC_DIAGNOSTIC',
 );
 
+// With this flag the tests print FORGE_2536_ROTATE_READY while a browser is
+// open and hold for 12 s. A host script rotates the device to landscape and
+// back during the hold:
+//   adb shell settings put system accelerometer_rotation 0
+//   adb shell settings put system user_rotation 1   (then 0)
+const _rotate = bool.fromEnvironment('RUN_ANDROID_BUNDLE_CODEC_ROTATION');
+
+Future<void> _holdForHostRotation(String label) async {
+  if (!_rotate) return;
+  debugPrint('FORGE_2536_ROTATE_READY $label');
+  await Future<void>.delayed(const Duration(seconds: 12));
+  debugPrint('FORGE_2536_ROTATE_DONE $label');
+}
+
 // Opt-in Android API 35 activity-handoff diagnostic for issue #2536. The
 // payload deliberately exercises nested maps/lists in plugin-owned activity
 // extras. It validates the launch, native decode, WebView load, and close
@@ -74,6 +88,33 @@ void main() {
       final loadedUrl = await browser.webViewController!.getUrl();
       expect(loadedUrl, WebUri('https://example.com/history'));
 
+      // A page variable survives only if rotation keeps the activity and
+      // its web view instead of recreating them.
+      await browser.webViewController!.evaluateJavascript(
+        source: 'window.__forgeRotationMark = 2536;',
+      );
+      debugPrint(
+        'FORGE_2536_IAB_BEFORE_ROTATION '
+        '${await browser.webViewController!.evaluateJavascript(source: 'JSON.stringify([window.__forgeRotationMark, document.documentElement.dataset.bundleCodec, location.href]);')}',
+      );
+      await _holdForHostRotation('inAppBrowser');
+      final afterRotation = await browser.webViewController!.evaluateJavascript(
+        source:
+            'JSON.stringify([window.__forgeRotationMark, '
+            'document.documentElement.dataset.bundleCodec, '
+            'window.innerWidth, window.innerHeight]);',
+      );
+      debugPrint('FORGE_2536_IAB_AFTER_ROTATION $afterRotation');
+      final state = jsonDecode(afterRotation as String) as List<dynamic>;
+      // state[1] (the document-start user script marker) is logged only: it
+      // is already null before the rotation on Android 17.
+      expect(state[0], 2536);
+      expect(browser.isOpened(), isTrue);
+      expect(
+        await browser.webViewController!.getUrl(),
+        WebUri('https://example.com/history'),
+      );
+
       await browser.close();
       await browserClosed.future.timeout(const Duration(seconds: 20));
       expect(browser.isOpened(), isFalse);
@@ -134,8 +175,18 @@ void main() {
       expect(browser.isOpened(), isTrue);
       expect(didLoadSuccessfully, isNot(false));
 
-      await browser.close();
-      await closed.future.timeout(const Duration(seconds: 20));
+      // The transparent Custom Tabs activity has no configChanges, so a
+      // rotation recreates it from its Bundle-coded extras.
+      // Dart timers can stall while the Flutter activity is stopped behind the
+      // tab, so the host rotates and then closes the tab with Back.
+      if (_rotate) {
+        debugPrint('FORGE_2536_ROTATE_READY customTabs');
+        await closed.future.timeout(const Duration(seconds: 90));
+        debugPrint('FORGE_2536_ROTATE_DONE customTabs');
+      } else {
+        await browser.close();
+        await closed.future.timeout(const Duration(seconds: 20));
+      }
       expect(browser.isOpened(), isFalse);
 
       debugPrint(

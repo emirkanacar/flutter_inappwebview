@@ -55,7 +55,7 @@ Short status only; the full device logs are in `known-issues.md`.
 
 | Record | Passed so far | Still required |
 | --- | --- | --- |
-| #2536 | API 35 AVD and A16: nested InAppBrowser and Custom Tabs handoff (A16 logs a system IntentRedirect warning only). | Restore/rotation, malformed extras, provider coverage. |
+| #2536 | API 35 AVD and A16: nested InAppBrowser and Custom Tabs handoff (A16 logs a system IntentRedirect warning only); Samsung SM-S931B Android 17: restore/rotation. | Malformed extras, provider coverage. |
 | #2555 | API 35 AVD and A16: IME reopens after dispose, virtual display and hybrid. | Android 10, OEM. |
 | #2580 | API 35 and A16: 24 rapid navigations, no OOM/ANR. | Android 10/11 OEM, back/forward. |
 | #2641, #2685 | Package tests and debug APK, no package-owned deprecation warnings; dead API <= 24 branches removed in Android 1.0.58. | API 24/29/35/36 cookies, file chooser, printing, fullscreen; clean JDK 17/21 release, AAB, publish dry-run. |
