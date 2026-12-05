@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_inappwebview_forge/flutter_inappwebview_forge.dart';
 import 'package:integration_test/integration_test.dart';
 
+const _cleanupOnly = bool.fromEnvironment('RUN_ANDROID_CONTAINER_CLEANUP');
+
 const _page = '<!doctype html><html><body>container profile test</body></html>';
 
 Future<void> _waitForLoad(WidgetTester tester, Completer<void> loaded) async {
@@ -111,10 +113,33 @@ void main() {
       final containers = ContainerController.instance();
       expect(await containers.hasContainer(firstContainer), isTrue);
       expect(await containers.hasContainer(secondContainer), isTrue);
-      expect(await containers.deleteContainer(firstContainer), isTrue);
-      expect(await containers.deleteContainer(secondContainer), isTrue);
+      // Chromium keeps a profile in use for the rest of the process once a
+      // WebView used it, so deletion must fail closed and keep the profile.
+      // The cleanup test deletes it from a new process.
+      final deleted = await containers.deleteContainer(firstContainer);
+      debugPrint('FORGE_2825_SAME_PROCESS_DELETE deleted=$deleted');
+      expect(await containers.hasContainer(firstContainer), !deleted);
     },
-    skip: !Platform.isAndroid,
+    skip: _cleanupOnly || !Platform.isAndroid,
     timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  // Run in a second app process: profiles a destroyed WebView used can only
+  // be deleted after the process that used them has ended.
+  testWidgets(
+    'Android container profiles from an earlier process can be deleted',
+    (WidgetTester tester) async {
+      final containers = ContainerController.instance();
+      final leftovers = (await containers.getAllContainerNames())
+          .where((name) => name.startsWith('forge-container-'))
+          .toList();
+      debugPrint('FORGE_2825_CLEANUP leftovers=$leftovers');
+      expect(leftovers, isNotEmpty);
+      for (final name in leftovers) {
+        expect(await containers.deleteContainer(name), isTrue);
+        expect(await containers.hasContainer(name), isFalse);
+      }
+    },
+    skip: !_cleanupOnly || !Platform.isAndroid,
   );
 }

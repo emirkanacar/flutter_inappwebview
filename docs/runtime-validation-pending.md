@@ -85,7 +85,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2743 | Physical API 36 reports `FOR_APP`; `NONE`/`FOR_APP`/`FOR_BROWSER` with Digital Asset Links and WebAuthn flows. |
 | #2871 | Pre-iOS 18 `callAsyncJavaScript` run. |
 | #2823 | Recorder provider, permission, cancel, returned URI. |
-| #2825 | Android WebView 110+ profile separation and deletion, desktop target builds (iOS 17+ data stores pass on physical iOS 27). |
+| #2825 | Desktop target builds (iOS 17+ data stores pass on physical iOS 27; Android profiles pass on Android 17, 2026-12-05). |
 | #2866 | An associated app plus a Universal Link domain with a POST/OAuth flow. |
 
 ### Records outside the CSV export
