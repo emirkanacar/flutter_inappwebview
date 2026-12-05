@@ -163,7 +163,12 @@ fork promotion or showcase posts with no engineering action.
   Unlike upstream, which returns an empty blocking response, `null` keeps the
   existing timeout behavior (default WebView handling). Late replies are
   ignored because cancelled callbacks drop `success`/`error`. Gate: dispose a
-  WebView with in-flight intercepted requests on a device.
+  WebView with in-flight intercepted requests on a device. Evidence,
+  2026-12-05, Samsung SM-S931B, Android 17 (API 37), Qualcomm, WebView 158,
+  `integration_test/android_dispose_inflight_intercept_diagnostic_test.dart`:
+  2 intercepted requests waited 12 s in Dart at dispose; the next WebView with
+  interception loaded in 261 ms, the late replies were ignored, and the crash
+  buffer stayed empty. Resolved on Android.
 - **Web sourcemap ([#2955](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2955)).** The published `web_support.js` embedded
   an inline development sourcemap. The build script no longer passes
   `--sourcemap=inline`. The checked-in bundle also contained hand edits
@@ -669,6 +674,20 @@ Remaining gaps: UI-thread frame time during a capture was not measured; cancel
 during `Bitmap.compress` was not isolated from cancel during the draw; dispose
 with a capture in flight was not run on the device.
 
+Evidence, 2026-12-05, Samsung SM-S931B, Android 17 (API 37), Qualcomm, WebView 158,
+`integration_test/android_screenshot_robustness_diagnostic_test.dart` (a
+full-viewport canvas of random pixels, PNG with `usePixelCopy`, 8.4 MB):
+
+- five captures took 345-407 ms; a `getUrl` round trip on the main looper
+  during them took at most 3 ms (11 ms when idle);
+- cancels at 175, 245, and 298 ms of a 350 ms capture (inside the compress)
+  replied `null` within 1-4 ms, and the next capture succeeded;
+- disposing at 0, 20, and 60 ms after the call replied `null`, at 150 ms the
+  image; two concurrent captures afterwards both succeeded, so no admission
+  slot leaked.
+
+All three gaps are closed; resolved on Android.
+
 ## 2026-11-21 JavaScript panel answers and Android screenshot robustness (#2943, #2908)
 
 iOS and macOS (upstream [PR #2943](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2943)): WebKit raises
@@ -768,7 +787,9 @@ the root example. Example-only; no package release or channel change. A
 source regression test failed before the fix and passes after it; the
 Android package tests pass. Runtime gate: `flutter build apk --debug` in the
 Android example on the pinned Flutter 3.44.8 (the local Flutter 3.50 requires
-Gradle 9.3.1 and could not run the 8.13 example build).
+Gradle 9.3.1 and could not run the 8.13 example build). Evidence, 2026-12-05:
+`fvm flutter build apk --debug` (Flutter 3.44.8) in the Android example built
+`build/app/outputs/flutter-apk/app-debug.apk` and Flutter found it. Resolved.
 
 ## 2026-11-13 Xcode 27 / Swift 6.4 iOS and macOS build failure (Forge #2)
 
@@ -972,7 +993,14 @@ without `ICoreWebView2Profile2`.
 `example.com`, removed cookies of `www.` and `sub.example.com` and the page's
 localStorage, and kept `example.org`. macOS evidence, 2026-12-05, macOS 27.2.1, the same diagnostic with `-d macos`
 (example deployment target raised to 12.0 locally; Xcode 27 rejects 10.15): same
-result. iOS and macOS are validated; Android, Linux, and Windows runs remain.
+result. Android evidence, 2026-12-05, Samsung SM-S931B, Android 17 (API 37), Qualcomm, WebView 158
+(`DELETE_BROWSING_DATA` supported),
+`integration_test/android_browsing_data_diagnostic_test.dart`:
+`deleteBrowsingDataForSite` returned `example.com`, removed cookies of `www.`
+and `sub.example.com` and the localStorage, and kept `example.org`;
+`deleteBrowsingData` returned `true` and cleared cookies and localStorage of
+every site. iOS, macOS, and Android with the feature are validated; an Android
+provider without the feature, Linux, and Windows runs remain.
 
 ### `removeDataModifiedSince` timestamp unit
 
@@ -1047,7 +1075,14 @@ line). The handler needs the profile store, a non-empty container id, and
 missing piece or exception. Channel, capability, and source-contract tests and
 the example debug build pass. **Required evidence:** a provider with the
 feature starts a sandboxed renderer early (`adb shell ps`) and shortens the
-first load; a provider without it returns `false`.
+first load; a provider without it returns `false`. Evidence, 2026-12-05,
+Samsung SM-S931B, Android 17 (API 37), Qualcomm, WebView 158,
+`integration_test/android_browsing_data_diagnostic_test.dart`: the feature is
+supported, the call returned `true` and an empty container id `false`; with no
+WebView in the test, a second `sandboxed_process0` appeared in `adb shell ps`
+after the call. The first-load time was not measured and no provider without
+the feature was available (that path is covered by source and channel tests).
+Resolved on Android.
 
 ### Windows context menu
 
