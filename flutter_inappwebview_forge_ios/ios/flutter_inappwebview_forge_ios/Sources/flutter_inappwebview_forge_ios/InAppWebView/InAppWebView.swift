@@ -3402,7 +3402,7 @@ public class InAppWebView: WKWebView, UIScrollViewDelegate, WKUIDelegate,
     func presentJavaScriptPanel(_ panel: UIAlertController, onFailure: @escaping () -> Void) {
         var presenter: UIViewController? = inAppBrowserDelegate != nil
             ? inAppBrowserDelegate as? InAppBrowserWebViewController
-            : window?.rootViewController
+            : (window ?? UIApplication.shared.activeKeyWindow)?.rootViewController
         while let presented = presenter?.presentedViewController, !presented.isBeingDismissed {
             presenter = presented
         }

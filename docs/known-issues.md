@@ -706,8 +706,16 @@ example's 10.15). Android device run, 2026-11-21, Samsung SM-A165F, Android 17
 `snapshotWidth: 540` all returned data, without OOM or crash, and graphics
 memory fell from 335 MB to 211 MB after the loop. iOS, 2026-12-05, iPhone 17, iOS 27.2.1, `integration_test/ios_settings_data_diagnostic_test.dart`:
 `alert`, `confirm`, and `prompt` answered after the WebView was removed
-returned normally without a crash. Remaining gap: macOS panel run and a forced
-Android compress failure (see runtime-validation-pending).
+returned normally without a crash. Same device: with an `InAppBrowser` modal
+over the app, `alert` and `confirm` from the covered WebView were first
+answered with their defaults without being shown. A full-screen modal takes the
+covered Flutter view out of the window, so the WebView's `window` was nil and
+no presenter was found. The lookup now falls back to
+`UIApplication.shared.activeKeyWindow`; after the fix both panels appeared over
+the modal, and tapping OK returned `ok` and `true`. Three cycles of
+`pauseTimers()`, a second `alert()`, then dispose left the app working.
+Remaining gap: macOS panel run and a forced Android compress failure (see
+runtime-validation-pending).
 
 ## 2026-11-21 Apple SwiftPM Flutter 3.41 baseline (#2951)
 
@@ -992,8 +1000,13 @@ cannot turn off Lockdown for a WebView that already has it, nor override system
 Lockdown Mode. Cookie policy: `DISALLOW` gave an empty `document.cookie` and
 no stored cookie, `ALLOW` restored it (default store only). Source-contract
 asserts are in `flutter_inappwebview_forge_ios/test/lockdown_and_cookie_policy_test.dart`.
-Remaining: macOS has the same assignment and was not run; container-store
-cookie policy was not run.
+Container store, same day: `DISALLOW` set through a container WebView's
+controller (iOS 17 `containerId`) read back `disallow` and gave an empty
+`document.cookie`; `ALLOW` restored it. The plugin uses the container's own
+`httpCookieStore`, but the default store then also read `disallow`
+(`allow` before): on iOS 27 WebKit applies the cookie policy to every store,
+not per container. The diagnostic restores `ALLOW` on the default store.
+Remaining: macOS has the same assignment and was not run.
 
 ### iOS `writingToolsBehavior` parsing
 

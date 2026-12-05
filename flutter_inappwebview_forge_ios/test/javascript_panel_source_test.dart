@@ -43,6 +43,12 @@ void main() {
     // UIKit cannot present them.
     expect(source, contains('func presentJavaScriptPanel('));
     expect(source, isNot(contains(': window?.rootViewController else {')));
+    // A full-screen modal takes the covered web view out of its window, so
+    // the lookup falls back to the active key window (device run, iOS 27).
+    expect(
+      _functionBody(source, 'func presentJavaScriptPanel('),
+      contains('?? UIApplication.shared.activeKeyWindow)?.rootViewController'),
+    );
   });
 
   test('enableNativePromptDialog=false cancels unhandled prompts', () {

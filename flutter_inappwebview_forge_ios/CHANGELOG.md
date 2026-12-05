@@ -6,6 +6,9 @@
   WebView that already has it.
 - `setSettings` applies `obscuredContentInsets` on iOS 26+; before, only the
   initial settings did.
+- JavaScript panels from a WebView covered by a full-screen modal are shown
+  over the modal; before, they were answered with their default value
+  unseen ([#2943](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2943)).
 - Content blockers fail closed: a rule change adds the new list before removing
   the old one, a failed compile keeps the previous rules, and the initial load
   and navigations wait for the requested rules and are cancelled if they fail

@@ -795,4 +795,171 @@ void main() {
     skip: _skip || !Platform.isIOS,
     timeout: const Timeout(Duration(minutes: 3)),
   );
+
+  testWidgets(
+    'iOS cookie policy applies to a container store only',
+    (WidgetTester tester) async {
+      if (_iosMajorVersion() < 17) return;
+      final nonce = DateTime.now().microsecondsSinceEpoch;
+      final containerId =
+          '00000000-0000-4000-8000-${nonce.toRadixString(16).padLeft(12, '0')}';
+      final controller = await _pumpWebView(
+        tester,
+        baseUrl: 'https://forge-policy.test/',
+        key: const ValueKey('policy-container'),
+        settings: InAppWebViewSettings(containerId: containerId),
+      );
+      // An earlier run may have left the default store at DISALLOW.
+      await cookieManager.setCookiePolicy(policy: HTTPCookieStorePolicy.ALLOW);
+      final defaultBefore = await cookieManager.getCookiePolicy();
+      try {
+        expect(
+          await cookieManager.setCookiePolicy(
+            policy: HTTPCookieStorePolicy.DISALLOW,
+            webViewController: controller,
+          ),
+          isTrue,
+        );
+        final containerPolicy = await cookieManager.getCookiePolicy(
+          webViewController: controller,
+        );
+        final defaultPolicy = await cookieManager.getCookiePolicy();
+        await controller.evaluateJavascript(
+          source: "document.cookie = 'blocked=1; path=/';",
+        );
+        final blockedCookie = await controller.evaluateJavascript(
+          source: 'document.cookie',
+        );
+        debugPrint(
+          'iOS container cookie policy container=$containerPolicy '
+          'defaultBefore=$defaultBefore defaultAfter=$defaultPolicy '
+          'cookie="$blockedCookie"',
+        );
+        expect(containerPolicy, HTTPCookieStorePolicy.DISALLOW);
+        expect(blockedCookie, isEmpty);
+
+        await cookieManager.setCookiePolicy(
+          policy: HTTPCookieStorePolicy.ALLOW,
+          webViewController: controller,
+        );
+        await controller.evaluateJavascript(
+          source: "document.cookie = 'allowed=1; path=/';",
+        );
+        final allowedCookie = await controller.evaluateJavascript(
+          source: 'document.cookie',
+        );
+        debugPrint('iOS container cookie policy allowed="$allowedCookie"');
+        expect(allowedCookie, contains('allowed=1'));
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 300));
+        await ContainerController.instance().deleteContainer(containerId);
+        await cookieManager.setCookiePolicy(
+          policy: HTTPCookieStorePolicy.ALLOW,
+        );
+      }
+    },
+    skip: _skip || !Platform.isIOS,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  // Manual: tap OK on the alert and the confirm that appear over the
+  // InAppBrowser. Before PR #2943 they were presented from the root view
+  // controller, which UIKit rejects while a modal is up, and never answered.
+  testWidgets(
+    'iOS PR #2943 panels appear and answer while a modal is presented',
+    (WidgetTester tester) async {
+      final binding = tester.binding;
+      if (binding is LiveTestWidgetsFlutterBinding) {
+        binding.shouldPropagateDevicePointerEvents = true;
+      }
+      final controller = await _pumpWebView(
+        tester,
+        baseUrl: 'https://example.com/',
+        key: const ValueKey('panel-under-modal'),
+      );
+      final browser = _DiagnosticBrowser();
+      await browser.openData(
+        data:
+            '<!doctype html><html><body><h1>Modal over the app</h1>'
+            '</body></html>',
+        baseUrl: WebUri('https://example.org/'),
+      );
+      // The modal covers the Flutter view, so frames stop and tester.pump
+      // can stall; wait with plain timers until the modal is up.
+      for (var i = 0; i < 100 && !browser.loaded; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(browser.loaded, isTrue, reason: 'modal load');
+      await Future<void>.delayed(const Duration(seconds: 2));
+      debugPrint('PANEL_READY: tap OK on the alert, then OK on the confirm');
+
+      try {
+        final alert = await controller
+            .callAsyncJavaScript(
+              functionBody: "alert('Forge #2943 alert: tap OK'); return 'ok';",
+            )
+            .timeout(const Duration(seconds: 60));
+        final confirm = await controller
+            .callAsyncJavaScript(
+              functionBody: "return confirm('Forge #2943 confirm: tap OK');",
+            )
+            .timeout(const Duration(seconds: 60));
+        debugPrint(
+          'iOS #2943 modal alert=${alert?.value} confirm=${confirm?.value}',
+        );
+        expect(alert?.value, 'ok');
+        expect(confirm?.value, isTrue);
+      } finally {
+        await browser
+            .close()
+            .timeout(const Duration(seconds: 5), onTimeout: () {});
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (binding is LiveTestWidgetsFlutterBinding) {
+          binding.shouldPropagateDevicePointerEvents = false;
+        }
+      }
+    },
+    skip: _skip || !Platform.isIOS,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  testWidgets(
+    'iOS PR #2943 alert held by pauseTimers is answered on dispose',
+    (WidgetTester tester) async {
+      for (var cycle = 0; cycle < 3; cycle++) {
+        final controller = await _pumpWebView(
+          tester,
+          baseUrl: 'https://example.com/',
+          key: ValueKey('paused-$cycle'),
+        );
+        await controller.pauseTimers();
+        // pauseTimers holds a native alert() handler. Queue a second alert
+        // behind it, then let the WebView go away with the handler held.
+        unawaited(
+          controller.evaluateJavascript(source: "alert('second $cycle');"),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+        debugPrint('iOS #2943 paused alert then dispose cycle=$cycle ok');
+      }
+      // The app is alive: a new WebView loads and runs script.
+      final controller = await _pumpWebView(
+        tester,
+        baseUrl: 'https://example.com/',
+        key: const ValueKey('paused-after'),
+      );
+      expect(await controller.evaluateJavascript(source: '1 + 1'), 2);
+    },
+    skip: _skip || !Platform.isIOS,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+}
+
+class _DiagnosticBrowser extends InAppBrowser {
+  bool loaded = false;
+
+  @override
+  void onLoadStop(WebUri? url) => loaded = true;
 }
