@@ -15,6 +15,71 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-06 Web browser runtime in JS and Wasm builds (#2811, #2793, #2955)
+
+Runtime gate for #2811 (Chrome WasmGC), the #2793 Web bridge, the #2955
+bundle smoke test, and Web `Sandbox.ALLOW_ALL`. The opt-in app
+[`web_runtime_diagnostic_app.dart`](../flutter_inappwebview_forge/example/integration_test/web_runtime_diagnostic_app.dart)
+is built with `flutter build web` and `flutter build web --wasm`, served
+over HTTP with a second origin for the cross-origin page, and prints
+`FORGE_WEB <check> PASS|FAIL` lines. There is no chromedriver runner in
+the repository, so it is not a `flutter test` target.
+
+The first run found three package bugs; none showed in `flutter test`
+because the Web element is not constructed on the VM.
+
+- **Every Web `InAppWebView` failed at creation (Web 1.0.5 regression).**
+  `_channel` was declared `late MethodChannel?`, and `_configureChannel()`
+  reads it (`_channel?.setMethodCallHandler(null)`) before the first
+  assignment. Compiled builds threw `LateInitializationError` in the
+  platform-view factory, so no iframe was created. Fix: a plain nullable
+  field.
+- **`HeadlessInAppWebView` failed on its initial load.** `windowId` was
+  `late final int?` and only the widget path assigns it; `makeInitialLoad()`
+  reads it. Fix: a plain nullable field.
+- **Headless WebViews never loaded in Wasm builds.** The headless `run`
+  call assigned the raw channel list `initialUserScripts` (a `List` of
+  maps) to the `UnmodifiableListView<UserScript>?` field. dart2js at the
+  default `-O4` omits that implicit check; dart2wasm throws "Runtime type
+  check failed" and the run stops before the load. JS builds also handed
+  maps to the user content controller when scripts were set. Fix:
+  `decodeInitialUserScripts` (`lib/web/user_script_params.dart`) decodes
+  the maps into `UserScript` objects.
+
+Regression coverage: source-contract assertions for both fields in
+`flutter_inappwebview_forge_web/test/flutter_inappwebview_web_test.dart`
+(they fail against the old declarations) and
+`test/user_script_params_test.dart`.
+
+**Result (2026-12-06):** 17/17 checks pass in both the JS
+(`wasm=false`) and the Wasm build (`main.dart.wasm` and `skwasm.wasm`
+loaded). The browser was Chromium 156 (Claude desktop browser pane, user
+agent `Chrome/156.0.8078.129`), macOS, served from `127.0.0.1`.
+
+- Same origin: `onLoadStop`; bridge JS-to-Dart (`callHandler` arguments
+  arrive as a map) and typed reply (`{"ok":true,"n":2811,"list":[1,"two"]}`
+  reaches the page); `evaluateJavascript`; `onScrollChanged` (y=400);
+  `onUpdateVisitedHistory` and `getUrl` after `pushState`;
+  `onConsoleMessage`.
+- `callAsyncJavaScript` throws `UnimplementedError`, as documented (Web is
+  not a supported platform for it).
+- Cross origin: `onLoadStop` fires with a null URL; `evaluateJavascript`
+  returns null without throwing into the app; `getUrl` returns null (the
+  documented contract, no stale initial URL). The bundle logs the expected
+  `SecurityError` lines for its own injection attempts.
+- `Sandbox.ALLOW_ALL` leaves no `sandbox` attribute; `ALLOW_NONE` sets an
+  empty one.
+- Headless transfer: the widget gets a controller, shows the headless page
+  (`/diag/same.html`), and the document has exactly one iframe. JavaScript
+  state does not survive the transfer: the browser reloads an iframe that
+  moves to another parent. This is browser behavior, not a regression.
+
+`onScrollChanged` is coalesced with `requestAnimationFrame`, so it does not
+fire while the page is in a hidden tab or window.
+
+**Remaining gaps:** stock Google Chrome stable and other browsers (Firefox,
+Safari), an HTTPS deployment, and the main example app on Web.
+
 ## 2026-11-21 Linux and Windows CMake plugin target name
 
 Linux and Windows (Forge-only, found by the new `native-desktop.yml` job):
@@ -184,6 +249,7 @@ fork promotion or showcase posts with no engineering action.
   `web_support/src`; they were ported back, and a rebuild now differs from the
   previous bundle only by one stripped comment and the sourcemap. Gate:
   browser smoke test of URL events, scroll events, and headless transfer.
+  Passed on 2026-12-06 in JS and Wasm builds ([Web browser runs](#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)).
 
 Each fix has a source-level regression test that fails on the previous source.
 
@@ -800,7 +866,8 @@ sandbox). `isIframeSandboxAllowAll` in
 value by its native value and the `sandbox` attribute is removed, on both
 creation and `setSettings`. `test/iframe_sandbox_test.dart` failed before the
 fix and passes after it. Runtime gate: browser check that an `ALLOW_ALL`
-iframe has no `sandbox` attribute and can run scripts.
+iframe has no `sandbox` attribute and can run scripts. Passed on 2026-12-06
+in JS and Wasm builds ([Web browser runs](#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)).
 
 ## 2026-11-13 Android example build directory (Forge PR #1)
 
@@ -1205,7 +1272,7 @@ Windows/Linux target builds and macOS runtime validation remain pending.
 
 #### #2811 - Flutter web WASM (`dart2wasm`) compilation
 
-**Local status:** Implemented and source-validated; Chrome WasmGC iframe/bridge runtime validation pending. **Affected package:** platform interface, Web, and root package. **Impact:** `flutter build web --wasm` failed because `InAppLocalhostServer` imported `dart:io` on every compilation target, and JS `nativeCommunication` callbacks passed raw `JSAny` values that dart2wasm does not auto-convert. **Fix:** localhost `dart:io` types are gated with `if (dart.library.io)`; `InAppLocalhostHttpRequest` is a `HttpRequest` typedef on VM platforms; Web callbacks convert view IDs and argument lists to Dart primitives. Platform-interface and Web tests pass, and both example apps compile with `--wasm`. **Required evidence:** Chrome with WasmGC, load a same-origin iframe WebView, confirm load/history/bridge events, and confirm cross-origin URL reads still return `null`.
+**Local status:** Resolved locally; JS and Wasm browser runs pass 17/17 on 2026-12-06 ([details](#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)). **Affected package:** platform interface, Web, and root package. **Impact:** `flutter build web --wasm` failed because `InAppLocalhostServer` imported `dart:io` on every compilation target, and JS `nativeCommunication` callbacks passed raw `JSAny` values that dart2wasm does not auto-convert. **Fix:** localhost `dart:io` types are gated with `if (dart.library.io)`; `InAppLocalhostHttpRequest` is a `HttpRequest` typedef on VM platforms; Web callbacks convert view IDs and argument lists to Dart primitives. Platform-interface and Web tests pass, and both example apps compile with `--wasm`. **Required evidence:** Chrome with WasmGC, load a same-origin iframe WebView, confirm load/history/bridge events, and confirm cross-origin URL reads still return `null`.
 
 #### #2673, #2594 - Android provider-specific `forceDarkStrategy` casts
 
@@ -1460,7 +1527,8 @@ loses state with valid Firebase configuration.
 ### #2793 — Typed JavaScript bridge events and handlers
 
 **Local status:** Implemented additively in platform-interface 1.1.8 and root
-2.1.57; the Android physical-device diagnostic passes, while broader Android
+2.1.57; the Android physical-device diagnostic passes, and the Web bridge
+passes in JS and Wasm builds on 2026-12-06 ([Web browser runs](#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)), while broader Android
 provider and other platform runtime validation remains pending. **Impact:** applications
 must currently repeat low-level `evaluateJavascript` and handler boilerplate
 for event-style communication and typed payload conversion. **Fix:** the new

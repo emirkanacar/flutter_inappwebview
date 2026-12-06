@@ -65,8 +65,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2690 | Platform-interface and iOS source tests. | iOS 18+ Writing Tools UI, capability fallback, `getSettings()`. |
 | #2718 | A16: 10/10 mutation and flush cycles. | Android 10/provider, Play Console cookie clear. |
 | #2757 | Pana 0.23.3 passes the corrected lint form locally. | Republished Pana 50/50 score. |
-| #2793 | Physical Android and physical iOS 27: JS-to-Dart, Dart-to-JS, typed async response. | Provider coverage; Web, Windows, macOS, Linux. |
-| #2811 | `flutter build web --wasm` for both examples. | Chrome WasmGC iframe and bridge, same-origin and cross-origin. |
+| #2793 | Physical Android and physical iOS 27: JS-to-Dart, Dart-to-JS, typed async response; Web JS and Wasm builds ([details](known-issues.md#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)). | Provider coverage; Windows, macOS, Linux. |
 | #2819 | A16 normal fullscreen/exit; Vimeo network-loss run exits fullscreen cleanly; Samsung SM-S931B Android 17 (Qualcomm) fullscreen enter/exit in virtual display and hybrid, renderer not lost. | Physical MediaTek GPU/surface failure and renderer teardown. |
 | #2834 | Physical Android: `getHighEntropyValues` returns the configured metadata; Android 17 / WebView 158 (Samsung SM-S931B) sends the configured low-entropy `Sec-CH-UA*` request headers. | High-entropy headers after `Accept-CH`, custom User-Agent and partial metadata, and other WebView providers. |
 | #2837 | API 35 and A16 lock/unlock keep DOM and URL; Samsung SM-S931B Android 17 the same in virtual display and hybrid. | Android 10, affected OEM/provider, long lock. |
@@ -74,7 +73,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2846 | Static migration regression. | Flutter >=3.47/AGP 9/JDK 17 built-in Kotlin; legacy AGP 8 app. |
 | #2856 | Dart payload tests. | Android API/provider matrix. |
 | #2878 | A16 without the `TextInput.show` workaround: keyboard returns; Samsung SM-S931B Android 17 the same. | Android 10, non-Samsung OEMs. |
-| Lifecycle wave (Android 1.0.53, iOS 2.1.31, desktop/Web ownership) | iOS Simulator and physical iOS 100 cycles plus 50 KeepAlive / 50 headless transfers; API 35 emulator and physical API 36 the same; Samsung SM-S931B Android 17 transfers, fullscreen, and IME pass. | Android renderer loss/provider, physical iOS keyboard/scene/popup, macOS/Windows/Linux/Web target runs. |
+| Lifecycle wave (Android 1.0.53, iOS 2.1.31, desktop/Web ownership) | iOS Simulator and physical iOS 100 cycles plus 50 KeepAlive / 50 headless transfers; API 35 emulator and physical API 36 the same; Samsung SM-S931B Android 17 transfers, fullscreen, and IME pass; Web headless transfer in JS and Wasm builds ([details](known-issues.md#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)). | Android renderer loss/provider, physical iOS keyboard/scene/popup, macOS/Windows/Linux target runs. |
 
 ### PR-only records
 
@@ -101,8 +100,7 @@ Details for each are in `known-issues.md`.
 | Pre-encoded JSON handler results, 2026-11-21 ([details](known-issues.md#2026-11-21-pre-encoded-json-handler-results-2948)): PR #2948 | Windows and Linux runs (valid, invalid, and large results); macOS run. Android device (2026-11-21) and iOS simulator (2026-11-22) runs passed. |
 | JavaScript panel answers and Android screenshot robustness, 2026-11-21 ([details](known-issues.md#2026-11-21-javascript-panel-answers-and-android-screenshot-robustness-2943-2908)): iOS/macOS PR #2943, Android PR #2908 | Android forced compress failure. Android captures passed on 2026-11-21; iOS (panels after release, panels over a modal after a fix, paused-timers alert then dispose) passed on an iOS 27 device on 2026-12-05; macOS 27 equivalents passed the same day. |
 | Linux containers on WPE WebKit 2.0, 2026-11-21 ([details](known-issues.md#2026-11-21-linux-and-windows-cmake-plugin-target-name)) | Two `containerId` values keep separate cookies and storage; incognito stays ephemeral. |
-| Post-export upstream fixes, 2026-11-21 ([details](known-issues.md#2026-11-21-post-export-upstream-triage-2884-2958)): Android #2893, #2945; iOS/macOS #2940; Linux PR #2898, #2912, #2913; Windows #2896, PR #2938 (callHandler, cursor coalescing); Android PR #2954; Web #2955; PR #2900 (Dart only) | Android #2893 affected-provider run (dispose with in-flight intercepted requests and #2945 renderer kill during dispose passed on Android 17 on 2026-12-05); Apple post-dispose `callHandler`; Linux WPE 2.54 and older builds, gtest, TLS PROCEED/CANCEL; MSVC build, WebView close loop, hover exit and click after a fast move; Web browser smoke test. |
-| Web `Sandbox.ALLOW_ALL` (Web 1.0.5) | Browser: no `sandbox` attribute for `ALLOW_ALL`, empty `sandbox` for `ALLOW_NONE`. |
+| Post-export upstream fixes, 2026-11-21 ([details](known-issues.md#2026-11-21-post-export-upstream-triage-2884-2958)): Android #2893, #2945; iOS/macOS #2940; Linux PR #2898, #2912, #2913; Windows #2896, PR #2938 (callHandler, cursor coalescing); Android PR #2954; Web #2955 (browser smoke test passed 2026-12-06, [details](known-issues.md#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)); PR #2900 (Dart only) | Android #2893 affected-provider run (dispose with in-flight intercepted requests and #2945 renderer kill during dispose passed on Android 17 on 2026-12-05); Apple post-dispose `callHandler`; Linux WPE 2.54 and older builds, gtest, TLS PROCEED/CANCEL; MSVC build, WebView close loop, hover exit and click after a fast move. |
 | Xcode 27 / Swift 6.4 build (Forge #2; iOS 2.1.36, macOS 1.1.11) | CocoaPods-only host build. iOS round trip passed on iOS 27 and macOS 27 on 2026-12-05 after a `setSettings` fix on both ([details](known-issues.md#2026-11-13-xcode-27--swift-64-ios-and-macos-build-failure-forge-2)). |
 | Method-channel argument validation (iOS 2.1.38, macOS 1.1.13, Windows) | MSVC Windows build; malformed call returns `invalid_arguments` on each platform. |
 | Browsing data deletion (root 2.1.80 line) | Android provider without `DELETE_BROWSING_DATA`; Linux WPE and Windows WebView2 builds. iOS 27, macOS 27, and Android 17 (with the feature) passed on 2026-12-05 ([details](known-issues.md#browsing-data-deletion)). |
@@ -120,7 +118,7 @@ Details for each are in `known-issues.md`.
 | iOS/macOS | Physical WebKit/AppKit across supported OS versions, UIScene, popup/presentation, keyboard, authentication, geolocation, SPM and CocoaPods consuming apps. |
 | Windows | WebView2 create/resize/dispose/recreate, affected runtime versions, minimize/focus, debug and release builds. |
 | Linux | WPE/WebKit build matrix, Fedora/X11/Intel frames, GL-disabled fallback, `pkg-config` configurations. |
-| Web | Same-origin and cross-origin browser tests, Chrome WasmGC iframe and bridge runtime. |
+| Web | Stock Google Chrome stable, Firefox, and Safari; HTTPS deployment; the main example app. Chromium 156 same-origin, cross-origin, and WasmGC runs passed on 2026-12-06 ([details](known-issues.md#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)). |
 
 A source test, static assertion, host build, or manifest check is supporting
 evidence, not a replacement for the target runtime test.

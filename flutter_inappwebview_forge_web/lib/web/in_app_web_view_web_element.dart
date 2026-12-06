@@ -57,7 +57,7 @@ class InAppWebViewWebElement implements Disposable {
   late BinaryMessenger _messenger;
   late HTMLDivElement iframeContainer;
   late HTMLIFrameElement iframe;
-  late MethodChannel? _channel;
+  MethodChannel? _channel;
   InAppWebViewSettings? initialSettings;
   URLRequest? initialUrlRequest;
   InAppWebViewInitialData? initialData;
@@ -65,7 +65,7 @@ class InAppWebViewWebElement implements Disposable {
   String? initialFile;
   String? headlessWebViewId;
   final UserContentController userContentController = UserContentController();
-  late final int? windowId;
+  int? windowId;
 
   InAppWebViewSettings? settings;
   Map<String, dynamic>? _settingsSnapshot;

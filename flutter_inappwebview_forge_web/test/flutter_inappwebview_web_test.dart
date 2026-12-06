@@ -134,6 +134,21 @@ void _runSourceContractAssertions() {
     supportSource.contains('return getIFrameUrl(iframe2);'),
     'getUrl does not read the current iframe location',
   );
+  // _configureChannel() reads _channel before the first assignment. A `late`
+  // field throws LateInitializationError there, so every Web InAppWebView
+  // failed at creation in compiled builds.
+  _assert(
+    elementSource.contains('  MethodChannel? _channel;') &&
+        !elementSource.contains('late MethodChannel? _channel;'),
+    'the element method channel must be a plain nullable field',
+  );
+  // makeInitialLoad() reads windowId, which only the widget path assigns.
+  // A headless element never sets it.
+  _assert(
+    elementSource.contains('  int? windowId;') &&
+        !elementSource.contains('late final int? windowId;'),
+    'the element windowId must be a plain nullable field',
+  );
   _assert(
     elementSource.contains('void onLoadStart(String? url)'),
     'load-start callback is not nullable',

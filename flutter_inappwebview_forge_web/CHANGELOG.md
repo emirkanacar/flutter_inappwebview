@@ -1,5 +1,14 @@
 ## Unreleased
 
+- Fix every `InAppWebView` failing at creation in compiled Web builds (JS and
+  Wasm) with `LateInitializationError`: the element method channel was a
+  `late` field read before its first assignment. `HeadlessInAppWebView`
+  failed the same way on its initial load because `windowId` was never
+  assigned. Regression in 1.0.5.
+- `HeadlessInAppWebView` now loads in Wasm builds: `initialUserScripts` from
+  the `run` call are decoded into `UserScript` objects instead of assigning
+  the raw channel list to the typed field, which dart2wasm rejected. JS builds
+  also passed raw maps to the user content controller when scripts were set.
 - Supports `JavaScriptHandlerJsonResult`: pre-encoded JSON text is returned to
   the page unchanged ([#2948](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2948)).
 - The `web_support.js` asset no longer embeds an inline development

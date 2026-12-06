@@ -5,6 +5,7 @@ import 'package:flutter_inappwebview_forge_platform_interface/flutter_inappwebvi
 import 'in_app_webview_manager.dart';
 import 'in_app_web_view_web_element.dart';
 import 'headless_in_app_web_view_web_element.dart';
+import 'user_script_params.dart';
 
 class HeadlessInAppWebViewManager extends ChannelController {
   static final Map<String, HeadlessInAppWebViewWebElement> webViews = {};
@@ -79,7 +80,9 @@ class HeadlessInAppWebViewManager extends ChannelController {
     webView.initialData = InAppWebViewInitialData.fromMap(
       params["initialData"]?.cast<String, dynamic>(),
     );
-    webView.initialUserScripts = params["initialUserScripts"];
+    webView.initialUserScripts = decodeInitialUserScripts(
+      params["initialUserScripts"],
+    );
     document.body?.append(webView.iframeContainer);
     webView.prepare();
   }

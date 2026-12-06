@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Web: `InAppWebView` and `HeadlessInAppWebView` no longer fail with `LateInitializationError` in compiled JS and Wasm builds; headless WebViews load in Wasm builds and apply `initialUserScripts`.
 - iOS: `isLockdownModeEnabled: false` no longer freezes the app on iOS 27; `setSettings` now applies `obscuredContentInsets` (also on macOS); JavaScript panels show over a full-screen modal.
 - iOS, macOS, Linux: content blockers fail closed; invalid rules stop loading instead of running the page unblocked, and rule changes leave no unblocked gap ([#2928](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2928)).
 - Android: `takeScreenshot` with `usePixelCopy` captures playing video in texture composition instead of a black image ([#2732](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2732)).
