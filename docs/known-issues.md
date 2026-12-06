@@ -86,7 +86,18 @@ Results (all pass):
   reproducible on macOS; no page code ran after dispose in 10 focused
   cycles ([#2940 record](#2026-11-21-post-export-upstream-triage-2884-2958)).
 
-Remaining gaps: VoiceOver reading the page (#2952); #2940 on iOS.
+- #2952 screen reader access (`macos_voiceover_diagnostic_test.dart`, new,
+  interactive, `enableAccessibilityFocus: true`): the macOS accessibility
+  tree, read through the AX API that VoiceOver uses, exposes the page as an
+  `AXWebArea` inside the app window with the heading, paragraph text, the
+  labelled `AXTextField` ("Forge name field"), and the `AXButton`; an
+  `AXPress` on the button (the VoiceOver activate action) runs the page's
+  click handler (`MACOS_VOICEOVER PASS`). When an AX client turns on Flutter
+  semantics during the run, the test framework reports a `SemanticsHandle`
+  still active at the end; that is a test-harness assertion, not a plugin
+  error. Spoken VoiceOver output was not recorded.
+
+Remaining gaps: #2940 on iOS.
 
 ## 2026-12-06 Web browser runtime in JS and Wasm builds (#2811, #2793, #2955)
 
@@ -679,8 +690,11 @@ macOS Tab/Shift+Tab into and out of the page, a click into the page, and
 typing passed on 2026-12-06
 ([details](#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)).
 
-Remaining gaps: VoiceOver reading the page on macOS; Windows
-Tab/Shift+Tab with Narrator and NVDA, including KeepAlive reattach. Windows
+The macOS accessibility tree exposes the page content and the VoiceOver
+activate action reaches the page (2026-12-06,
+[details](#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)).
+
+Remaining gaps: Windows Tab/Shift+Tab with Narrator and NVDA, including KeepAlive reattach. Windows
 screen reader highlight rectangles may not match the page position (texture
 hosting). `_webView:takeFocus:` is private WebKit API and is used only for
 the delegate callback.
