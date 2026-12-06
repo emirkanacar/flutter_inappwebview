@@ -1451,6 +1451,15 @@ class _WebViewTesterScreenState extends State<WebViewTesterScreen>
 
   Future<void> _updateNavigationState() async {
     if (_webViewController == null) return;
+    // Not every platform implements these (Web does not).
+    if (!InAppWebViewController.isMethodSupported(
+          PlatformInAppWebViewControllerMethod.canGoBack,
+        ) ||
+        !InAppWebViewController.isMethodSupported(
+          PlatformInAppWebViewControllerMethod.canGoForward,
+        )) {
+      return;
+    }
 
     final canGoBack = await _webViewController!.canGoBack();
     final canGoForward = await _webViewController!.canGoForward();

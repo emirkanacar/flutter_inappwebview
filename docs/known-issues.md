@@ -92,7 +92,20 @@ macOS 27.2.1. As in Safari, Flutter's default Wasm allow list excludes Gecko,
 so the Wasm build runs `main.dart.js` there; a copy with
 `wasmAllowList: {gecko: true}` loads `main.dart.wasm` and passes 17/17.
 
-**Remaining gaps:** an HTTPS deployment and the main example app on Web.
+**HTTPS (2026-12-06):** headless Chrome 158 against a local HTTPS server with a self-signed
+certificate (pinned by SPKI), both origins over HTTPS: JS 17/17 and Wasm 17/17 (`wasm=true`,
+`main.dart.mjs` and `main.dart.wasm` loaded). The diagnostic now builds the cross-origin URL
+with the page scheme, so an HTTPS run does not hit mixed content.
+
+**Main example app (2026-12-06):** the release JS build of `flutter_inappwebview_forge/example`
+in Chromium 156 opened the WebView Tester screen. `https://example.com` rendered in the WebView
+and `onWebViewCreated`, `onLoadStart`, and `onLoadStop` were logged. `https://flutter.dev`
+sends `X-Frame-Options: DENY`, so the browser leaves that iframe empty (expected). The first
+run showed an uncaught `UnimplementedError`: the tester screen called `canGoBack` and
+`canGoForward`, which are not Web capabilities. The example now checks
+`InAppWebViewController.isMethodSupported` first; after the fix no new console errors appeared.
+
+**Remaining gaps:** none for Web.
 
 ## 2026-11-21 Linux and Windows CMake plugin target name
 

@@ -68,7 +68,10 @@ class _DiagnosticState extends State<_Diagnostic> {
     final origin = Uri.base.origin;
     final crossPort = Uri.base.queryParameters['cross'] ?? '8766';
     final sameUrl = WebUri('$origin/diag/same.html');
-    final crossUrl = WebUri('http://127.0.0.1:$crossPort/cross.html');
+    // Same scheme as the page, so an HTTPS run does not hit mixed content.
+    final crossUrl = WebUri(
+      '${Uri.base.scheme}://127.0.0.1:$crossPort/cross.html',
+    );
     debugPrint(
       'FORGE_WEB_START wasm=${const bool.fromEnvironment('dart.tool.dart2wasm')} '
       'ua=${_evalString('navigator.userAgent')}',

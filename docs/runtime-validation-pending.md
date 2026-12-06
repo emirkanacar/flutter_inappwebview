@@ -118,7 +118,6 @@ Details for each are in `known-issues.md`.
 | iOS/macOS | Physical WebKit/AppKit across supported OS versions, UIScene, popup/presentation, keyboard, authentication, geolocation, SPM and CocoaPods consuming apps. |
 | Windows | WebView2 create/resize/dispose/recreate, affected runtime versions, minimize/focus, debug and release builds. |
 | Linux | WPE/WebKit build matrix, Fedora/X11/Intel frames, GL-disabled fallback, `pkg-config` configurations. |
-| Web | HTTPS deployment; the main example app. Chromium 156, Chrome 158, Safari 27.2, and Firefox 161 same-origin, cross-origin, and Wasm runs passed on 2026-12-06 ([details](known-issues.md#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)). |
 
 A source test, static assertion, host build, or manifest check is supporting
 evidence, not a replacement for the target runtime test.
