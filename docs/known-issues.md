@@ -1363,6 +1363,36 @@ physical iOS 15+ keyboard validation for the accessory path, plus native
 runtime validation on Android, iOS, macOS, Windows, Linux, and Web for editable
 inputs/textareas/contenteditable elements with and without the new setting.
 
+Physical iOS 27.2.1 (iPhone 17), 2026-12-06, opt-in
+[`ios_input_accessory_autocorrection_diagnostic_test.dart`](../flutter_inappwebview_forge/example/integration_test/ios_input_accessory_autocorrection_diagnostic_test.dart):
+
+- `disableAutocorrection` passes. Input, textarea, contenteditable, and an
+  input added after load get `autocorrect="off"` and `spellcheck="false"`;
+  turning the setting off restores the page's own values (a preset
+  `spellcheck="true"` comes back, added attributes are removed); turning it
+  on again reapplies them.
+- `disableInputAccessoryView` passes when the page allows autocorrection
+  (`--dart-define=IOS_INPUT_ACCESSORY_WITH_AUTOCORRECTION_OFF=false`). With
+  the keyboard open, `visualViewport.height` is 416 pt with the bar and
+  484 pt without it, on the focused input and after focus moves to a
+  textarea, a contenteditable element, and back; turning the setting on
+  again restores 416 pt.
+- **Platform limitation (iOS 27.2.1):** changing `disableInputAccessoryView`
+  while the keyboard is open makes the keyboard show its predictive bar even
+  on `autocorrect="off"` fields. Screenshots show the bar appear at the
+  toggle itself; it stays after the accessory is turned back on and after
+  a manual retap. `visualViewport.height` reports it at the next focus
+  change (511 to 484 pt without the accessory, 443 to 416 pt with it).
+  The trigger is the `reloadInputViews` call that applies the new accessory.
+  Deferring the reload, skipping the reload on focus change, returning an
+  empty view instead of `nil`, and reloading only the first responder all
+  kept the bar, so no plugin-side fix was found. A value set in
+  `initialSettings` was not measured separately. The diagnostic now checks
+  that the accessory hides and returns, and logs the kept predictive bar;
+  `--dart-define=IOS_INPUT_OBSERVE=true` pauses at each step for
+  screenshots.
+- iOS 15-17 physical runs remain open.
+
 ### #2690 - iOS 18 Writing Tools behavior
 
 **Local status:** Implemented and source-validated; physical iOS validation
