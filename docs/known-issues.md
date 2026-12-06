@@ -77,8 +77,15 @@ agent `Chrome/156.0.8078.129`), macOS, served from `127.0.0.1`.
 `onScrollChanged` is coalesced with `requestAnimationFrame`, so it does not
 fire while the page is in a hidden tab or window.
 
-**Remaining gaps:** stock Google Chrome stable and other browsers (Firefox,
-Safari), an HTTPS deployment, and the main example app on Web.
+**Safari (2026-12-06):** the same builds pass 17/17 in Safari 27.2 on
+macOS 27.2.1. Flutter's loader keeps WebKit off its default Wasm allow list
+(`{blink: true, gecko: false, webkit: false}`), so the Wasm build runs its
+`main.dart.js` fallback in Safari by default. With
+`config: {wasmAllowList: {webkit: true}}` passed to `_flutter.loader.load`
+in a copy of the build, Safari loads `main.dart.wasm` and also passes 17/17.
+
+**Remaining gaps:** stock Google Chrome stable, Firefox, an HTTPS
+deployment, and the main example app on Web.
 
 ## 2026-11-21 Linux and Windows CMake plugin target name
 
