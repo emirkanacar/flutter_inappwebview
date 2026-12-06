@@ -84,8 +84,11 @@ macOS 27.2.1. Flutter's loader keeps WebKit off its default Wasm allow list
 `config: {wasmAllowList: {webkit: true}}` passed to `_flutter.loader.load`
 in a copy of the build, Safari loads `main.dart.wasm` and also passes 17/17.
 
-**Remaining gaps:** stock Google Chrome stable, Firefox, an HTTPS
-deployment, and the main example app on Web.
+**Google Chrome stable (2026-12-06):** both builds pass 17/17 in Chrome
+158.0.8127.108 on macOS 27.2.1; the Wasm build loads `main.dart.wasm`.
+
+**Remaining gaps:** Firefox, an HTTPS deployment, and the main example app
+on Web.
 
 ## 2026-11-21 Linux and Windows CMake plugin target name
 
