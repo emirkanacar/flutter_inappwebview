@@ -156,7 +156,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
     },
-    skip: !_runDiagnostic || !Platform.isIOS,
+    skip: !_runDiagnostic || !(Platform.isIOS || Platform.isMacOS),
     timeout: const Timeout(Duration(minutes: 10)),
   );
 }

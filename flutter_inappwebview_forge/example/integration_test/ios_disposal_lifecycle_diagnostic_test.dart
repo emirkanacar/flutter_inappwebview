@@ -113,7 +113,7 @@ void main() {
         everyElement(anyOf('WebView disposed', 'WebView navigation started')),
       );
     },
-    skip: !_runDiagnostic || !Platform.isIOS,
+    skip: !_runDiagnostic || !(Platform.isIOS || Platform.isMacOS),
     timeout: const Timeout(Duration(minutes: 15)),
   );
 }

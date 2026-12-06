@@ -1,5 +1,9 @@
 ## Unreleased
 
+- A pending `callAsyncJavaScript` now completes with `WebView navigation started`
+  when a navigation begins, as on iOS. Before, a navigation that dropped the
+  call could surface WebKit's "Completion handler for function call is no
+  longer reachable" error.
 - `setSettings` applies `obscuredContentInsets` on macOS 26+; before, only the
   initial settings did.
 - Content blockers fail closed: a rule change adds the new list before removing

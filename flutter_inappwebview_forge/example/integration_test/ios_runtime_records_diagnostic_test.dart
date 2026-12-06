@@ -137,7 +137,7 @@ void main() {
       );
       expect(jsonDecode(handlerResult as String), {'message': 'value=8'});
     },
-    skip: _skip || !Platform.isIOS,
+    skip: _skip || !(Platform.isIOS || Platform.isMacOS),
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
@@ -164,9 +164,7 @@ void main() {
       );
 
       Widget host(bool showWebView) => MaterialApp(
-        home: Scaffold(
-          body: showWebView ? webView() : const Text('detached'),
-        ),
+        home: Scaffold(body: showWebView ? webView() : const Text('detached')),
       );
 
       await tester.pumpWidget(host(true));

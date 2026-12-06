@@ -1744,6 +1744,7 @@ public class InAppWebView: WKWebView, WKUIDelegate,
     
     public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         currentOriginalUrl = url
+        finishPendingAsyncJavaScriptCallsOnNavigation()
         
         disposeWebMessageChannels()
         initializeWindowIdJS()
@@ -3277,7 +3278,7 @@ if(window.\(JavaScriptBridgeJS.get_JAVASCRIPT_BRIDGE_NAME())[\(_callHandlerID)] 
         completionHandler(result)
     }
 
-    private func finishPendingAsyncJavaScriptCallsOnDispose() {
+    private func finishPendingAsyncJavaScriptCalls(error: String) {
         let pendingCallbacks = Array(callAsyncJavaScriptBelowMacOS11Results.values)
         let pendingOperationIDs = Array(callAsyncJavaScriptBelowMacOS11OperationIDs.values) +
             Array(nativeCallAsyncJavaScriptOperationIDs.values)
@@ -3290,11 +3291,22 @@ if(window.\(JavaScriptBridgeJS.get_JAVASCRIPT_BRIDGE_NAME())[\(_callHandlerID)] 
             lifecycle.completeAsyncOperation(operationID)
         }
         pendingCallbacks.forEach { callback in
-            callback(disposedJavaScriptResult())
+            callback(["value": NSNull(), "error": error])
         }
         nativeCallbacks.forEach { callback in
-            callback(.failure(webViewAsyncError("WebView disposed")))
+            callback(.failure(webViewAsyncError(error)))
         }
+    }
+
+    private func finishPendingAsyncJavaScriptCallsOnDispose() {
+        finishPendingAsyncJavaScriptCalls(error: "WebView disposed")
+    }
+
+    // A navigation drops the page's pending calls; complete them first so the
+    // caller gets a stable error instead of WebKit's unreachable-handler error.
+    private func finishPendingAsyncJavaScriptCallsOnNavigation() {
+        guard lifecycle.acceptsCallbacks else { return }
+        finishPendingAsyncJavaScriptCalls(error: "WebView navigation started")
     }
 
     public func dispose() {
