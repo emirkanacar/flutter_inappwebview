@@ -15,7 +15,7 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
-## 2026-12-06 macOS 27 runtime pass (#2654, #2793, #2948, #2952)
+## 2026-12-06 macOS 27 runtime pass (#2654, #2793, #2948, #2952, #2932)
 
 Opt-in diagnostics run with `flutter test integration_test/<name> -d macos`
 from `flutter_inappwebview_forge/example` on macOS 27.2.1 with Xcode 27.
@@ -66,9 +66,24 @@ Results (all pass):
   (the diagnostic logs `MACOS_FOCUS KEY tab shift=false`), so that step was
   driven with real key events.
 
+- Legacy `callAsyncJavaScript` wrapper (PR #2932,
+  `macos_legacy_async_javascript_diagnostic_test.dart`, new). macOS 10.15
+  cannot run on this Apple Silicon Mac and Xcode 27 cannot target it, so
+  the below-11 path was forced on macOS 27 with a local, uncommitted patch
+  that disables the `#available(macOS 11.0, *)` branch of
+  `.callAsyncJavaScript` in `WebViewChannelDelegate.swift`. The diagnostic
+  confirms which path answered (`MACOS_LEGACY_ASYNC path=legacy`).
+  Arguments (number, a string with quotes, `</script>` and a backslash, a
+  list, `null`) arrive intact after an awaited timeout; an object result
+  resolves as a map; a thrown `Error("boom")` returns the error with a
+  `null` value; `return null` resolves to `null`; a pending call completes
+  with `WebView navigation started` on `loadData` and with
+  `WebView disposed` on dispose. This exercises the plugin's wrapper code,
+  not the WebKit build of a real 10.15 system.
+
 Remaining gaps: VoiceOver reading the page (#2952); Apple post-dispose
 `callHandler` (#2940), whose gate is no unhandled rejection in Web
-Inspector; `callAsyncJavaScript` on macOS 10.15.
+Inspector.
 
 ## 2026-12-06 Web browser runtime in JS and Wasm builds (#2811, #2793, #2955)
 
@@ -529,8 +544,9 @@ Evidence: iOS `test/flutter_inappwebview_ios_test.dart`, macOS
 simulator.
 
 The iOS popup run passed on 2026-12-05 (page world works, named world fails
-closed, no crash; see #2867). Remaining gaps: Android camera/video upload;
-macOS 10.15 legacy wrapper.
+closed, no crash; see #2867). The macOS legacy wrapper passed on
+2026-12-06, forced on macOS 27 ([macOS 27 runtime pass](#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)).
+Remaining gap: Android camera/video upload.
 
 ## 2026-11-22 Windows teardown at application quit (#2884, #2956, #2957)
 
@@ -649,7 +665,7 @@ Evidence: the macOS example builds (Xcode, deployment target 12.0); macOS
 
 macOS Tab/Shift+Tab into and out of the page, a click into the page, and
 typing passed on 2026-12-06
-([details](#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952)).
+([details](#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)).
 
 Remaining gaps: VoiceOver reading the page on macOS; Windows
 Tab/Shift+Tab with Narrator and NVDA, including KeepAlive reattach. Windows
@@ -716,7 +732,7 @@ Evidence:
 Remaining gaps: Windows and Linux were validated only by source tests and CI
 builds, not run; the iOS simulator logger cut the U+2028 string line, so that
 comparison was not seen on iOS. macOS passed on 2026-12-06
-([details](#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952)).
+([details](#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)).
 
 ## 2026-11-21 JavaScript dialog answers and native prompt control (#2901)
 
@@ -1471,7 +1487,7 @@ cycles, alternating hybrid composition and virtual display: all 100 pending
 JavaScript calls ended with `WebView disposed`, exit code 0, and logcat showed
 no fatal exception, native crash, or ANR.
 
-**Local status:** Implemented and source/runtime-diagnostic validated; the final iOS and Android lifecycle diagnostics pass on connected physical modern targets, while broader provider and OEM matrices remain pending. **Affected packages:** iOS and Android native WebView lifecycle. **Impact:** the upstream report describes an iOS `EXC_BAD_ACCESS` while navigating away and disposing the WebView, plus an Android renderer termination during the same teardown flow. **Fix:** iOS disposal is idempotent before observer/WebKit cleanup and completes both native-content-world and legacy async JavaScript callbacks with a structured `WebView disposed` error; late WebKit callbacks are ignored after the pending table is cleared. Android disposal is idempotent, completes pending async JavaScript callbacks before releasing the channel, and keeps fullscreen teardown before native WebView destruction. The physical iOS and Android API 36 targets both passed the final 100 disposal/recreate plus 50+50 ownership-transfer matrix with `--no-uninstall`. Android's renderer exit code `-1` during explicit WebView destruction is recorded as expected teardown evidence, with no app `AndroidRuntime`, fatal, or ANR failure. External [#2491](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2491), which is outside the supplied export, reports the same renderer signature after back navigation; its exact affected-OEM path remains pending. macOS 27 passes 100 cycles after a fix that completes pending async calls when a navigation starts ([details](#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952)). **Required evidence:** complete Android API 33+/OEM/provider matrices including hybrid composition, forced renderer teardown, fullscreen/IME, and renderer logs; complete physical iOS 15-26 keyboard/scene/popup/provider coverage.
+**Local status:** Implemented and source/runtime-diagnostic validated; the final iOS and Android lifecycle diagnostics pass on connected physical modern targets, while broader provider and OEM matrices remain pending. **Affected packages:** iOS and Android native WebView lifecycle. **Impact:** the upstream report describes an iOS `EXC_BAD_ACCESS` while navigating away and disposing the WebView, plus an Android renderer termination during the same teardown flow. **Fix:** iOS disposal is idempotent before observer/WebKit cleanup and completes both native-content-world and legacy async JavaScript callbacks with a structured `WebView disposed` error; late WebKit callbacks are ignored after the pending table is cleared. Android disposal is idempotent, completes pending async JavaScript callbacks before releasing the channel, and keeps fullscreen teardown before native WebView destruction. The physical iOS and Android API 36 targets both passed the final 100 disposal/recreate plus 50+50 ownership-transfer matrix with `--no-uninstall`. Android's renderer exit code `-1` during explicit WebView destruction is recorded as expected teardown evidence, with no app `AndroidRuntime`, fatal, or ANR failure. External [#2491](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2491), which is outside the supplied export, reports the same renderer signature after back navigation; its exact affected-OEM path remains pending. macOS 27 passes 100 cycles after a fix that completes pending async calls when a navigation starts ([details](#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)). **Required evidence:** complete Android API 33+/OEM/provider matrices including hybrid composition, forced renderer teardown, fullscreen/IME, and renderer logs; complete physical iOS 15-26 keyboard/scene/popup/provider coverage.
 
 #### Internal iOS cookie property decoding (no upstream issue mapping)
 
