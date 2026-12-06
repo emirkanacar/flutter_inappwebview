@@ -84,7 +84,8 @@ Results (all pass):
 - #2940 `callHandler` after dispose
   (`apple_call_handler_after_dispose_diagnostic_test.dart`, new): not
   reproducible on macOS; no page code ran after dispose in 10 focused
-  cycles ([#2940 record](#2026-11-21-post-export-upstream-triage-2884-2958)).
+  cycles; the iOS 27 Simulator gives the same result
+  ([#2940 record](#2026-11-21-post-export-upstream-triage-2884-2958)).
 
 - #2952 screen reader access (`macos_voiceover_diagnostic_test.dart`, new,
   interactive, `enableAccessibilityFocus: true`): the macOS accessibility
@@ -97,7 +98,7 @@ Results (all pass):
   still active at the end; that is a test-harness assertion, not a plugin
   error. Spoken VoiceOver output was not recorded.
 
-Remaining gaps: #2940 on iOS.
+Remaining gaps: none on macOS 27.
 
 ## 2026-12-06 Web browser runtime in JS and Wasm builds (#2811, #2793, #2955)
 
@@ -300,8 +301,12 @@ fork promotion or showcase posts with no engineering action.
   page had focus (`document.hasFocus()` true, visible) and no `blur`,
   `visibilitychange`, or other page code ran after dispose, so the handler
   was never called after removal; no unhandled rejection either. A popup
-  that outlives its opener keeps its own handlers. The issue reports iOS
-  only, so the gate is an iOS run of this diagnostic.
+  that outlives its opener keeps its own handlers. iOS 27 Simulator
+  (iPhone 18 Pro), 2026-12-06: the same result; 10 focused cycles, no page
+  code after dispose, no unhandled rejection. Closed as not reproducible on
+  iOS 27 and macOS 27; the bridge guard stays. Reopen if a device or an
+  older iOS runs page code after dispose (the diagnostic then expects
+  `invalid > 0` and no `unhandled`).
 - **Linux WPE 2.54 setting rename ([PR #2913](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2913)).**
   `in_app_webview_settings.cc` uses `WPE_SETTING_REDUCED_MOTION` and defines it
   as `WPE_SETTING_DISABLE_ANIMATIONS` when older headers lack it. Gate: Linux
@@ -538,6 +543,10 @@ Ported:
   error). The main-frame page world is unchanged. Upstream allows named worlds
   on iOS 18+; Forge keeps them closed on every version because the crash was
   observed up to iOS 26.
+  iOS 27 Simulator, 2026-12-06 (`ios_multi_window_navigation_diagnostic_test.dart`,
+  3 popup cycles): the page world evaluates, a named world returns `null`
+  from `evaluateJavascript` and an error from `callAsyncJavaScript`. The
+  subframe case is not covered by a diagnostic yet.
 - [#2931](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2931). The legacy `callAsyncJavaScript` wrapper (iOS below
   14, macOS below 11) left its parameter list unclosed when arguments were
   passed. Fixed on iOS and macOS. Android already used `Captures/` (#2873); the
