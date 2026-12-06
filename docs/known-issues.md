@@ -81,9 +81,12 @@ Results (all pass):
   `WebView disposed` on dispose. This exercises the plugin's wrapper code,
   not the WebKit build of a real 10.15 system.
 
-Remaining gaps: VoiceOver reading the page (#2952); Apple post-dispose
-`callHandler` (#2940), whose gate is no unhandled rejection in Web
-Inspector.
+- #2940 `callHandler` after dispose
+  (`apple_call_handler_after_dispose_diagnostic_test.dart`, new): not
+  reproducible on macOS; no page code ran after dispose in 10 focused
+  cycles ([#2940 record](#2026-11-21-post-export-upstream-triage-2884-2958)).
+
+Remaining gaps: VoiceOver reading the page (#2952); #2940 on iOS.
 
 ## 2026-12-06 Web browser runtime in JS and Wasm builds (#2811, #2793, #2955)
 
@@ -241,6 +244,7 @@ example on `windows-2025-vs2026`. That runner built the unfixed sources without
 these diagnostics, so the upstream 14.51 failure was not reproduced there; CI
 confirms that the fixed sources still compile.
 
+## 2026-11-21 Post-export upstream triage (#2884-#2958)
 
 Upstream issues and PRs filed after the 125-issue CSV snapshot were screened
 against Forge source. They do not change the export counts. Items already
@@ -278,7 +282,15 @@ fork promotion or showcase posts with no engineering action.
   `InvalidAccessError` after the handler is removed. `JavaScriptBridgeJS.swift`
   captures `Promise.prototype.then` at injection and deletes the pending
   `_callHandlerID` entry on rejection. Gate: page calls `callHandler` after the
-  WebView is disposed, no unhandled rejection in Web Inspector.
+  WebView is disposed, no unhandled rejection in Web Inspector. Diagnostic:
+  `apple_call_handler_after_dispose_diagnostic_test.dart` (iOS and macOS;
+  the issue's reproduction, reported over a loopback HTTP server with
+  synchronous XHR). macOS 27, 2026-12-06: not reproducible. In 10 cycles the
+  page had focus (`document.hasFocus()` true, visible) and no `blur`,
+  `visibilitychange`, or other page code ran after dispose, so the handler
+  was never called after removal; no unhandled rejection either. A popup
+  that outlives its opener keeps its own handlers. The issue reports iOS
+  only, so the gate is an iOS run of this diagnostic.
 - **Linux WPE 2.54 setting rename ([PR #2913](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2913)).**
   `in_app_webview_settings.cc` uses `WPE_SETTING_REDUCED_MOTION` and defines it
   as `WPE_SETTING_DISABLE_ANIMATIONS` when older headers lack it. Gate: Linux
