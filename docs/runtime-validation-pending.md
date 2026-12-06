@@ -82,7 +82,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2243 | External picker/provider matrix; Flutter APK wrapper build (blocked by the Gradle 8.13/JDK `OutgoingVariantsReportTask` failure). |
 | #2474 | Older WebView providers without WebMessageListener. |
 | #2743 | Physical API 36 reports `FOR_APP`; `NONE`/`FOR_APP`/`FOR_BROWSER` with Digital Asset Links and WebAuthn flows. |
-| #2871 | Pre-iOS 18 `callAsyncJavaScript` run. |
+| #2871 | Pre-iOS 18 `callAsyncJavaScript` run. Parked: needs a physical iOS 15-17 device; Xcode 27.2 has no pre-18 simulator runtime ([details](known-issues.md#2871--ios-callasyncjavascript-crashes-before-ios-18)). |
 | #2823 | Recorder provider, permission, cancel, returned URI. |
 | #2825 | Desktop target builds (iOS 17+ data stores pass on physical iOS 27; Android profiles pass on Android 17, 2026-12-05). |
 | #2866 | An associated app plus a Universal Link domain with a POST/OAuth flow. |

@@ -2284,6 +2284,11 @@ The iOS implementation now registers a native result message handler for the pre
 
 **Remaining validation:** run page-world and custom-world calls with resolved and rejected promises, JSON-serialization failures, popup WebViews, and disposal during an outstanding call on iOS 15, 16.0, 16.1, 17, and 18.
 
+Parked on 2026-12-06: Xcode 27.2 offers no iOS simulator runtime older than
+18 (`xcodebuild -downloadPlatform iOS -buildVersion` 15.5 to 17.5 all report
+"not available for download"). Validation needs a physical iOS 15-17 device
+or a manually installed older runtime.
+
 ### #2474 — Android WebMessageListener on older WebView providers
 
 **Status:** Fixed in Android 1.0.9; validate with Android 10 and older provider versions. **Impact:** `addWebMessageListener` returned success but did not create the JavaScript object when `WEB_MESSAGE_LISTENER` was unavailable, so JavaScript `postMessage` callbacks never reached Dart. **Confidence:** Confirmed missing fallback path.
