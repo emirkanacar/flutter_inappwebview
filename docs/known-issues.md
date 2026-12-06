@@ -545,8 +545,17 @@ Ported:
   observed up to iOS 26.
   iOS 27 Simulator, 2026-12-06 (`ios_multi_window_navigation_diagnostic_test.dart`,
   3 popup cycles): the page world evaluates, a named world returns `null`
-  from `evaluateJavascript` and an error from `callAsyncJavaScript`. The
-  subframe case is not covered by a diagnostic yet.
+  from `evaluateJavascript` and an error from `callAsyncJavaScript`. No
+  public Dart API targets a subframe; inside the plugin only the fullscreen
+  video helpers pass a frame. Native test
+  `RunnerTests.testPopupEvaluationFailsClosedForSubframeAndNamedWorld`
+  (iOS example, iOS 27 Simulator, 2026-12-06) marks a real `InAppWebView` as a
+  popup and passes the `WKFrameInfo` of an iframe: `evaluateJavaScript` and
+  `callAsyncJavaScript` in the subframe and a named world in the main frame
+  fail with code -3 and run no script; the main-frame page world still
+  evaluates. Run it with `xcodebuild test -workspace Runner.xcworkspace
+  -scheme Runner -only-testing:RunnerTests -parallel-testing-enabled NO`
+  (parallel clones failed to launch the host app).
 - [#2931](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2931). The legacy `callAsyncJavaScript` wrapper (iOS below
   14, macOS below 11) left its parameter list unclosed when arguments were
   passed. Fixed on iOS and macOS. Android already used `Captures/` (#2873); the
