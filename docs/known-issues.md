@@ -87,8 +87,12 @@ in a copy of the build, Safari loads `main.dart.wasm` and also passes 17/17.
 **Google Chrome stable (2026-12-06):** both builds pass 17/17 in Chrome
 158.0.8127.108 on macOS 27.2.1; the Wasm build loads `main.dart.wasm`.
 
-**Remaining gaps:** Firefox, an HTTPS deployment, and the main example app
-on Web.
+**Firefox (2026-12-06):** the JS build passes 17/17 in Firefox 161.0.1 on
+macOS 27.2.1. As in Safari, Flutter's default Wasm allow list excludes Gecko,
+so the Wasm build runs `main.dart.js` there; a copy with
+`wasmAllowList: {gecko: true}` loads `main.dart.wasm` and passes 17/17.
+
+**Remaining gaps:** an HTTPS deployment and the main example app on Web.
 
 ## 2026-11-21 Linux and Windows CMake plugin target name
 
