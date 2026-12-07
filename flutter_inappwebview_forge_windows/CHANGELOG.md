@@ -1,5 +1,8 @@
 ## Unreleased
 
+- `onProcessFailed` reports every frame of the failed process in
+  `frameInfos`. The frame iterator advanced twice per loop, so the first
+  frame and every second frame after it were missing.
 - Controller methods that sent calls the WebView2 side does not handle no
   longer fail with `MissingPluginException`. `postUrl`, `getSelectedText`,
   `canScrollVertically`, `canScrollHorizontally`,

@@ -15,6 +15,27 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-07 Windows `onProcessFailed` frame list skipped frames
+
+Windows (Forge-local, found by source review): the WebView2 `ProcessFailed`
+handler in `in_app_webview/in_app_webview.cpp` walked
+`FrameInfosForFailedProcess` by calling `MoveNext` in the loop condition and
+again at the end of the body. WebView2 iterators start on the first item, so
+the first frame was never read and every second frame after it was skipped;
+`ProcessFailedDetail.frameInfos` reported frames 2, 4, ... only.
+
+Fix: read `get_HasCurrent`, take `GetCurrent`, then advance once with
+`MoveNext`, stopping when it fails or reports no next item. A null iterator
+or null `ICoreWebView2FrameInfo` is skipped instead of dereferenced.
+
+Evidence: source review only. The loop has no native test harness and was
+not compiled on macOS.
+
+Remaining gap: Windows build (`native-desktop.yml`) and a WebView2 run that
+makes a renderer with several frames fail (for example a page with iframes
+killed through Task Manager or `chrome://kill`), checking that
+`onProcessFailed` reports every frame once. No regression test yet.
+
 ## 2026-12-07 WebView crash recovery (`InAppWebViewCrashRecovery`)
 
 Feature (Forge-local, root package only): when the render or web content

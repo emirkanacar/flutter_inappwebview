@@ -1290,16 +1290,20 @@ namespace flutter_inappwebview_plugin
             auto frameInfos = std::optional<std::vector<std::shared_ptr<FrameInfo>>>{};
             wil::com_ptr<ICoreWebView2FrameInfoCollection> frameInfoCollection;
             wil::com_ptr<ICoreWebView2FrameInfoCollectionIterator> frameIterator;
-            if (args2 && succeededOrLog(args2->get_FrameInfosForFailedProcess(&frameInfoCollection)) && frameInfoCollection && succeededOrLog(frameInfoCollection->GetIterator(&frameIterator))) {
+            if (args2 && succeededOrLog(args2->get_FrameInfosForFailedProcess(&frameInfoCollection)) && frameInfoCollection && succeededOrLog(frameInfoCollection->GetIterator(&frameIterator)) && frameIterator) {
               frameInfos = std::vector<std::shared_ptr<FrameInfo>>{};
+              // The iterator starts on the first frame: read HasCurrent, then
+              // advance exactly once per frame.
               BOOL hasCurrent = FALSE;
-              while (SUCCEEDED(frameIterator->MoveNext(&hasCurrent)) && hasCurrent) {
+              while (SUCCEEDED(frameIterator->get_HasCurrent(&hasCurrent)) && hasCurrent) {
                 wil::com_ptr<ICoreWebView2FrameInfo> frameInfo;
-                if (SUCCEEDED(frameIterator->GetCurrent(&frameInfo))) {
-                  frameInfos.value().push_back(std::move(FrameInfo::fromICoreWebView2FrameInfo(frameInfo)));
+                if (SUCCEEDED(frameIterator->GetCurrent(&frameInfo)) && frameInfo) {
+                  frameInfos.value().push_back(FrameInfo::fromICoreWebView2FrameInfo(frameInfo));
                 }
                 BOOL hasNext = FALSE;
-                failedLog(frameIterator->MoveNext(&hasNext));
+                if (!succeededOrLog(frameIterator->MoveNext(&hasNext)) || !hasNext) {
+                  break;
+                }
               }
             }
 
