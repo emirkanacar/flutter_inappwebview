@@ -15,6 +15,57 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-07 Android missing-plugin errors after native WebView teardown (#2590)
+
+Issue [#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590):
+production crash reports of `MissingPluginException(No implementation found
+for method <m> on channel com.pichillilorenzo/flutter_inappwebview_<id>)` from
+`AndroidInAppWebViewController`, for `takeScreenshot`, `isLoading`,
+`canGoBack`, `loadUrl`, `reload`, `getUrl`, `setSettings` and `resumeTimers`.
+One reporter gated the calls with `isMethodSupported` and still saw them, so
+the method is supported and the channel is the problem.
+
+Root cause: the native `ChannelDelegateImpl.dispose()` removes the WebView
+channel's method handler when `FlutterWebView` is disposed (platform-view
+teardown, `PlatformViewsController` disposing all views, or
+`InAppWebViewManager.dispose()` on engine detach). While the handler is
+installed, a disposed native WebView already answers `null`
+(`WebViewChannelDelegate.onMethodCall` checks `acceptsCallbacks()`). After it
+is removed, nothing answers and Flutter throws `MissingPluginException`. The
+Dart controller can still be reachable at that point, for example from a
+timer, a `PopScope` callback or a future that resumes during app shutdown.
+Dart-side disposal is not the cause: a disposed Dart controller has no channel
+and its calls return `null`.
+
+Fix: the Android WebView controller sends its calls through
+`WebViewMethodChannel` (`_webview_method_channel.dart`). This `MethodChannel`
+returns `null` for `invokeMethod`, `invokeListMethod` and `invokeMapMethod`
+when the call ends in `MissingPluginException`, and logs it through
+`debugLog`. The controller methods already map `null` to their
+disposed-controller defaults (`false`, `null`, no-op). `PlatformException`
+from the native side still reaches the caller. The InAppBrowser controller
+keeps its plain channel, because `close`, `show`, `hide` and `isHidden`
+answer `notImplemented` on purpose for a WebView that is not in an
+InAppBrowser. Every method the WebView controller sends on its instance
+channel is in `WebViewChannelDelegateMethods`, so a missing answer there
+means the native WebView is gone, not that a method is missing. This is the
+same boundary as the iOS `goBack()` fix for #2711, applied to every Android
+controller method.
+
+Evidence: `flutter_inappwebview_forge_android/test/detached_native_channel_test.dart`
+(3 tests) failed with `MissingPluginException` before the fix and passes after
+it. It covers calls with no native handler, native results and a
+`PlatformException` still reaching the caller, and a handler that comes back.
+All 104 Android package tests pass. Analyze reports no issues in the changed
+files. Dart-only change; no native build was needed.
+
+Remaining gap (required evidence): an Android device run that calls the
+controller from a timer while the WebView is removed, during
+`SystemNavigator.pop()` / activity finish, and after KeepAlive and headless
+transfers, checking that no `MissingPluginException` reaches the app. iOS and
+macOS still catch this only for `goBack()`; other Apple methods can throw it
+in the same teardown window.
+
 ## 2026-12-07 Windows `onProcessFailed` frame list skipped frames
 
 Windows (Forge-local, found by source review): the WebView2 `ProcessFailed`

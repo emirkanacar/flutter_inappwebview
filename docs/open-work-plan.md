@@ -15,15 +15,15 @@ is `OPEN`; that is historical metadata, not the local status.
 
 | Category | Export | Runtime pending | No runtime gate | Source-review closed | Host/platform boundary | Device-validated resolved | Active open |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Bugs | 98 | 51 | 1 | 1 | 15 | 6 | 24 |
+| Bugs | 98 | 52 | 1 | 1 | 15 | 6 | 23 |
 | Enhancements | 16 | 13 | 0 | 0 | 0 | 0 | 3 |
 | Unlabelled | 8 | 8 | 0 | 0 | 0 | 0 | 0 |
 | Showcase | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
-| **Total** | **125** | **72** | **1** | **1** | **15** | **6** | **30** |
+| **Total** | **125** | **73** | **1** | **1** | **15** | **6** | **29** |
 
 The status lists behind these columns are in the
 [runtime register](runtime-validation-pending.md#current-counts). Showcase
-records are excluded from engineering metrics (27 active technical records).
+records are excluded from engineering metrics (26 active technical records).
 
 ## Status rules
 
@@ -47,7 +47,6 @@ None open.
 | --- | --- | --- |
 | [#2615](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2615), [#2807](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2807) | Linux/Windows startup and renderer failures | Reproduce on Arch Linux/WPE and affected Windows machines with native logs. Test create/destroy/recreate, graphics-context loss, bundled/system WPE, and WebView2 runtime versions. |
 | [#2735](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2735), [#2692](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2692), [#2682](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2682), [#2642](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2642), [#2577](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2577) | Windows focus, transparency, hit testing, release behavior | Windows smoke matrix for focus, minimize/restore, transparent backgrounds, Google Sheets menus, and release packaging. Check child-window state after every async callback. |
-| [#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590) | Missing plugin | Reproduce with generated registrants. #2732 (video screenshot) is resolved ([details](known-issues.md#2026-11-22-android-screenshot-of-a-playing-video-2732)). |
 | [#2950](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2950), [#2889](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2889), [#2904](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2904), [#2939](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2939) | Post-export reports: Android hybrid-composition repaint, Linux dispose crash, Impeller black screen | Device reproduction before changing layer type or teardown order. Windows teardown (#2884) moved to the runtime register. #2950, #2889, #2939: not reproduced on a Samsung Android 17 device (2026-11-21). Details in [known-issues](known-issues.md#2026-11-21-post-export-upstream-triage-2884-2958). |
 
 ### P1: Build and release gates
