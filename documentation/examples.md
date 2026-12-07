@@ -338,6 +338,30 @@ flutter:
 Keep relative URLs inside the asset tree. For more complex local content, see
 the localhost and asset-loader APIs in the generated reference.
 
+## Screenshot a single-page app once it has rendered
+
+`onLoadStop` is too early for pages that load their data with `fetch`. Wait
+for `PageSettledObserver` instead. See
+[Know when a page has really finished](features.md#know-when-a-page-has-really-finished).
+
+```dart
+final settled = PageSettledObserver(timeout: const Duration(seconds: 10));
+
+InAppWebView(
+  initialUrlRequest: URLRequest(url: WebUri('https://example.com/dashboard')),
+  initialUserScripts: settled.userScripts,
+  onWebViewCreated: settled.onWebViewCreated,
+  onLoadStop: (controller, url) async {
+    final event = await settled.waitForSettled();
+    if (event.timedOut) debugPrint('still busy: ${event.pendingRequests}');
+    final png = await controller.takeScreenshot();
+    // Use png.
+  },
+);
+```
+
+Call `settled.dispose()` when the WebView goes away.
+
 ## Show HTML inside a scrolling list
 
 Wrap the WebView in `InAppWebViewAutoHeight` to give it the height of its
