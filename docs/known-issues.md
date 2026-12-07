@@ -15,6 +15,51 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-07 Windows controller channel parity
+
+Windows (Forge-local, found by source review): 30 overrides in
+`WindowsInAppWebViewController` sent method names over the instance or
+`_manager` channel that the WebView2 native side never handles
+(`webview_channel_delegate.cpp` ends in `NotImplemented()`), so the
+application got `MissingPluginException`. `postUrl` was among them although
+the platform interface listed Windows as supported. The overrides were
+copied from the Apple controller and never matched to native handlers.
+
+Fix:
+
+- Implemented in Dart on existing native methods: `postUrl` (`loadUrl` with a
+  form POST), `getSelectedText`, `canScrollVertically`,
+  `canScrollHorizontally`, `injectJavascriptFileFromUrl` (JavaScript; the URL,
+  attributes and bridge name are JSON-encoded), `reloadFromOrigin`
+  (DevTools `Page.reload` with `ignoreCache`, a cache bypass rather than
+  revalidation), deprecated `clearCache` (`Network.clearBrowserCache`), and
+  `saveWebArchive` (`Page.captureSnapshot` MHTML written to `.mht`; autoname
+  derives the file name from the URL). `getMetaThemeColor` now uses only the
+  meta-tag path.
+- Native handlers added: `zoomBy` (`ICoreWebView2Controller` zoom factor
+  multiplied, non-positive factors ignored) and `isInFullscreen`
+  (`ICoreWebView2::get_ContainsFullScreenElement`).
+- Apple-only overrides removed, so they throw `UnimplementedError` like any
+  unsupported method: `hasOnlySecureContent`, media playback and capture
+  state, `loadSimulatedRequest`, `createWebArchiveData`, `pauseTimers`,
+  `resumeTimers`, deprecated find methods, and static `handlesURLScheme`,
+  `clearAllCache`, `getDefaultUserAgent`.
+- Platform interface: Windows added to the supported platforms of the nine
+  methods above and to `WebArchiveFormat.MHT`; serializers regenerated.
+
+Evidence: `flutter_inappwebview_forge_windows/test/controller_channel_contract_test.dart`
+fails before the fix (9/9) and passes after. It checks that every method
+name the Dart controller sends has a `string_equals` handler in the native
+dispatch files, and covers each Dart implementation against a mock channel.
+Windows package (36), platform interface (52) and root package tests pass;
+analyze reports no new issues.
+
+Remaining gap: the C++ changes are not compiled yet. Needs a Windows build
+(`native-desktop.yml`) and a run of `zoomBy`, `isInFullscreen` with a
+fullscreen video, `saveWebArchive`, `reloadFromOrigin`, `postUrl` and
+`injectJavascriptFileFromUrl` callbacks on WebView2. Linux may have similar
+unhandled static methods; not yet checked.
+
 ## 2026-12-06 macOS 27 runtime pass (#2654, #2793, #2948, #2952, #2932)
 
 Opt-in diagnostics run with `flutter test integration_test/<name> -d macos`

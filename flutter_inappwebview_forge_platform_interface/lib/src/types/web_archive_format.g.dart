@@ -24,11 +24,14 @@ class WebArchiveFormat {
   ///**Officially Supported Platforms/Implementations**:
   ///- Android WebView
   ///- Linux WPE WebKit
+  ///- Windows WebView2
   static final MHT = WebArchiveFormat._internalMultiPlatform('mht', () {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return 'mht';
       case TargetPlatform.linux:
+        return 'mht';
+      case TargetPlatform.windows:
         return 'mht';
       default:
         break;

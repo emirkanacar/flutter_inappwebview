@@ -1,5 +1,9 @@
 ## Unreleased
 
+- List Windows as supported for `injectJavascriptFileFromUrl`, `clearCache`,
+  `zoomBy`, `getSelectedText`, `saveWebArchive`, `canScrollVertically`,
+  `canScrollHorizontally`, `reloadFromOrigin`, `isInFullscreen`, and
+  `WebArchiveFormat.MHT`. Regenerated serializers.
 - Document that on Android only `ScreenshotConfiguration.usePixelCopy`
   captures hardware-decoded video frames ([#2732](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2732)).
 - Add `InAppWebViewSettings.enableAccessibilityFocus` (macOS, Windows,

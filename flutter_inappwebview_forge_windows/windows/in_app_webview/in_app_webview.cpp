@@ -3835,6 +3835,30 @@ namespace flutter_inappwebview_plugin
     return zoomScaleFactor_;
   }
 
+  // Multiplies the current page zoom, as Android WebView.zoomBy does. The
+  // ZoomFactorChanged handler reports the change and updates zoomScaleFactor_.
+  void InAppWebView::zoomBy(const double& zoomFactor) const
+  {
+    if (!webViewController || !(zoomFactor > 0.0)) {
+      return;
+    }
+
+    double current = 1.0;
+    if (succeededOrLog(webViewController->get_ZoomFactor(&current))) {
+      failedLog(webViewController->put_ZoomFactor(current * zoomFactor));
+    }
+  }
+
+  bool InAppWebView::isInFullscreen() const
+  {
+    if (!webView) {
+      return false;
+    }
+
+    BOOL containsFullScreenElement = FALSE;
+    return SUCCEEDED(webView->get_ContainsFullScreenElement(&containsFullScreenElement)) && containsFullScreenElement;
+  }
+
   int64_t InAppWebView::getProgress() const
   {
     // Return the progress value tracked natively through navigation events:

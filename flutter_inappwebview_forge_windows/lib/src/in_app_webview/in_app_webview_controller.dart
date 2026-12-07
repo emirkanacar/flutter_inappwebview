@@ -2472,10 +2472,16 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
     required Uint8List postData,
   }) async {
     assert(url.toString().isNotEmpty);
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent('url', () => url.toString());
-    args.putIfAbsent('postData', () => postData);
-    await channel?.invokeMethod('postUrl', args);
+    // WebView2 has no postUrl; navigate with a form POST request, as the
+    // Android WebView.postUrl does.
+    await loadUrl(
+      urlRequest: URLRequest(
+        url: url,
+        method: 'POST',
+        body: postData,
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      ),
+    );
   }
 
   @override
@@ -2623,13 +2629,67 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
     if (scriptHtmlTagAttributes != null && id != null) {
       _injectedScriptsFromURL[id] = scriptHtmlTagAttributes;
     }
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent('urlFile', () => urlFile.toString());
-    args.putIfAbsent(
-      'scriptHtmlTagAttributes',
-      () => scriptHtmlTagAttributes?.toMap(),
+    await evaluateJavascript(
+      source: await _injectScriptFromUrlSource(
+        urlFile,
+        scriptHtmlTagAttributes,
+      ),
     );
-    await channel?.invokeMethod('injectJavascriptFileFromUrl', args);
+  }
+
+  // Every value is JSON-encoded, so a URL or attribute cannot close the
+  // string literal and run its own code.
+  Future<String> _injectScriptFromUrlSource(
+    WebUri urlFile,
+    ScriptHtmlTagAttributes? attributes,
+  ) async {
+    final statements = StringBuffer();
+    void setAttribute(String name, String? value) {
+      if (value != null) {
+        statements.write(' script.$name = ${jsonEncode(value)};');
+      }
+    }
+
+    void setFlag(String name, bool? value) {
+      if (value == true) {
+        statements.write(' script.$name = true;');
+      }
+    }
+
+    if (attributes != null) {
+      setAttribute('type', attributes.type);
+      final id = attributes.id;
+      if (id != null) {
+        final bridge = 'window[${jsonEncode(await getJavaScriptBridgeName())}]';
+        final encodedId = jsonEncode(id);
+        setAttribute('id', id);
+        for (final entry in const {
+          'onload': 'onInjectedScriptLoaded',
+          'onerror': 'onInjectedScriptError',
+        }.entries) {
+          statements.write(
+            ' script.${entry.key} = function() {'
+            ' if ($bridge != null) {'
+            " $bridge.callHandler('${entry.value}', $encodedId);"
+            ' } };',
+          );
+        }
+      }
+      setFlag('async', attributes.async);
+      setFlag('defer', attributes.defer);
+      setAttribute('crossOrigin', attributes.crossOrigin?.toNativeValue());
+      setAttribute('integrity', attributes.integrity);
+      setFlag('noModule', attributes.noModule);
+      setAttribute('nonce', attributes.nonce);
+      setAttribute(
+        'referrerPolicy',
+        attributes.referrerPolicy?.toNativeValue(),
+      );
+    }
+    return "(function(d) { var script = d.createElement('script');"
+        '$statements'
+        ' script.src = ${jsonEncode(urlFile.toString())};'
+        ' if (d.body != null) { d.body.appendChild(script); } })(document);';
   }
 
   @override
@@ -2772,31 +2832,7 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
   @override
   @Deprecated("Use InAppWebViewController.clearAllCache instead")
   Future<void> clearCache() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    await channel?.invokeMethod('clearCache', args);
-  }
-
-  @override
-  @Deprecated("Use FindInteractionController.findAll instead")
-  Future<void> findAllAsync({required String find}) async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent('find', () => find);
-    await channel?.invokeMethod('findAll', args);
-  }
-
-  @override
-  @Deprecated("Use FindInteractionController.findNext instead")
-  Future<void> findNext({required bool forward}) async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent('forward', () => forward);
-    await channel?.invokeMethod('findNext', args);
-  }
-
-  @override
-  @Deprecated("Use FindInteractionController.clearMatches instead")
-  Future<void> clearMatches() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    await channel?.invokeMethod('clearMatches', args);
+    await callDevToolsProtocolMethod(methodName: 'Network.clearBrowserCache');
   }
 
   @override
@@ -2835,18 +2871,6 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
     args.putIfAbsent('y', () => y);
     args.putIfAbsent('animated', () => animated);
     await channel?.invokeMethod('scrollBy', args);
-  }
-
-  @override
-  Future<void> pauseTimers() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    await channel?.invokeMethod('pauseTimers', args);
-  }
-
-  @override
-  Future<void> resumeTimers() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    await channel?.invokeMethod('resumeTimers', args);
   }
 
   @override
@@ -2932,8 +2956,12 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
 
   @override
   Future<String?> getSelectedText() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return await channel?.invokeMethod<String?>('getSelectedText', args);
+    final text = await evaluateJavascript(
+      source:
+          'window.getSelection() != null'
+          ' ? window.getSelection().toString() : null',
+    );
+    return text is String && text.isNotEmpty ? text : null;
   }
 
   @override
@@ -3010,17 +3038,7 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
   Future<Color?> getMetaThemeColor() async {
     Color? themeColor;
 
-    try {
-      Map<String, dynamic> args = <String, dynamic>{};
-      themeColor = UtilColor.fromStringRepresentation(
-        await channel?.invokeMethod('getMetaThemeColor', args),
-      );
-      return themeColor;
-    } catch (e) {
-      // not implemented
-    }
-
-    // try using javascript
+    // WebView2 does not expose the theme color; read the meta tag.
     var metaTags = await getMetaTags();
     MetaTag? metaTagThemeColor;
 
@@ -3249,19 +3267,37 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
     required String filePath,
     bool autoname = false,
   }) async {
+    final extension = WebArchiveFormat.MHT.toNativeValue()!;
     if (!autoname) {
-      assert(
-        WebArchiveFormat.WEBARCHIVE.isSupported() &&
-            filePath.endsWith(
-              ".${WebArchiveFormat.WEBARCHIVE.toNativeValue()!}",
-            ),
-      );
+      assert(filePath.endsWith('.$extension'));
     }
 
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent("filePath", () => filePath);
-    args.putIfAbsent("autoname", () => autoname);
-    return await channel?.invokeMethod<String?>('saveWebArchive', args);
+    // WebView2 has no web archive API; the DevTools protocol returns the page
+    // as MHTML, the format Android and Linux write.
+    final snapshot = await callDevToolsProtocolMethod(
+      methodName: 'Page.captureSnapshot',
+      parameters: {'format': 'mhtml'},
+    );
+    final data = snapshot is Map ? snapshot['data'] : null;
+    if (data is! String) {
+      return null;
+    }
+
+    var path = filePath;
+    if (autoname) {
+      final url = (await getUrl())?.toString() ?? 'archive';
+      var name = url.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      if (name.length > 200) {
+        name = name.substring(0, 200);
+      }
+      path = '$filePath${Platform.pathSeparator}$name.$extension';
+    }
+    try {
+      await File(path).writeAsString(data);
+    } on FileSystemException {
+      return null;
+    }
+    return path;
   }
 
   @override
@@ -3272,22 +3308,30 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
 
   @override
   Future<bool> canScrollVertically() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return await channel?.invokeMethod<bool>('canScrollVertically', args) ??
-        false;
+    return await evaluateJavascript(
+          source:
+              'document.documentElement.scrollHeight >'
+              ' document.documentElement.clientHeight',
+        ) ==
+        true;
   }
 
   @override
   Future<bool> canScrollHorizontally() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return await channel?.invokeMethod<bool>('canScrollHorizontally', args) ??
-        false;
+    return await evaluateJavascript(
+          source:
+              'document.documentElement.scrollWidth >'
+              ' document.documentElement.clientWidth',
+        ) ==
+        true;
   }
 
   @override
   Future<void> reloadFromOrigin() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    await channel?.invokeMethod('reloadFromOrigin', args);
+    await callDevToolsProtocolMethod(
+      methodName: 'Page.reload',
+      parameters: {'ignoreCache': true},
+    );
   }
 
   @override
@@ -3306,94 +3350,9 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
   }
 
   @override
-  Future<Uint8List?> createWebArchiveData() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return await channel?.invokeMethod('createWebArchiveData', args);
-  }
-
-  @override
-  Future<bool> hasOnlySecureContent() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return await channel?.invokeMethod<bool>('hasOnlySecureContent', args) ??
-        false;
-  }
-
-  @override
-  Future<void> pauseAllMediaPlayback() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return await channel?.invokeMethod('pauseAllMediaPlayback', args);
-  }
-
-  @override
-  Future<void> setAllMediaPlaybackSuspended({required bool suspended}) async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent("suspended", () => suspended);
-    return await channel?.invokeMethod('setAllMediaPlaybackSuspended', args);
-  }
-
-  @override
-  Future<void> closeAllMediaPresentations() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return await channel?.invokeMethod('closeAllMediaPresentations', args);
-  }
-
-  @override
-  Future<MediaPlaybackState?> requestMediaPlaybackState() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return MediaPlaybackState.fromNativeValue(
-      await channel?.invokeMethod('requestMediaPlaybackState', args),
-    );
-  }
-
-  @override
   Future<bool> isInFullscreen() async {
     Map<String, dynamic> args = <String, dynamic>{};
     return await channel?.invokeMethod<bool>('isInFullscreen', args) ?? false;
-  }
-
-  @override
-  Future<MediaCaptureState?> getCameraCaptureState() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return MediaCaptureState.fromNativeValue(
-      await channel?.invokeMethod('getCameraCaptureState', args),
-    );
-  }
-
-  @override
-  Future<void> setCameraCaptureState({required MediaCaptureState state}) async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent('state', () => state.toNativeValue());
-    await channel?.invokeMethod('setCameraCaptureState', args);
-  }
-
-  @override
-  Future<MediaCaptureState?> getMicrophoneCaptureState() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return MediaCaptureState.fromNativeValue(
-      await channel?.invokeMethod('getMicrophoneCaptureState', args),
-    );
-  }
-
-  @override
-  Future<void> setMicrophoneCaptureState({
-    required MediaCaptureState state,
-  }) async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent('state', () => state.toNativeValue());
-    await channel?.invokeMethod('setMicrophoneCaptureState', args);
-  }
-
-  @override
-  Future<void> loadSimulatedRequest({
-    required URLRequest urlRequest,
-    required Uint8List data,
-    URLResponse? urlResponse,
-  }) async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent('urlRequest', () => urlRequest.toMap());
-    args.putIfAbsent('data', () => data);
-    args.putIfAbsent('urlResponse', () => urlResponse?.toMap());
-    await channel?.invokeMethod('loadSimulatedRequest', args);
   }
 
   @override
@@ -3471,35 +3430,11 @@ class WindowsInAppWebViewController extends PlatformInAppWebViewController
   }
 
   @override
-  Future<String> getDefaultUserAgent() async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    return await _staticChannel.invokeMethod<String>(
-          'getDefaultUserAgent',
-          args,
-        ) ??
-        '';
-  }
-
-  @override
-  Future<bool> handlesURLScheme(String urlScheme) async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent('urlScheme', () => urlScheme);
-    return await _staticChannel.invokeMethod('handlesURLScheme', args);
-  }
-
-  @override
   Future<void> disposeKeepAlive(InAppWebViewKeepAlive keepAlive) async {
     Map<String, dynamic> args = <String, dynamic>{};
     args.putIfAbsent('keepAliveId', () => keepAlive.id);
     await _staticChannel.invokeMethod('disposeKeepAlive', args);
     _keepAliveMap[keepAlive] = null;
-  }
-
-  @override
-  Future<void> clearAllCache({bool includeDiskFiles = true}) async {
-    Map<String, dynamic> args = <String, dynamic>{};
-    args.putIfAbsent('includeDiskFiles', () => includeDiskFiles);
-    await _staticChannel.invokeMethod('clearAllCache', args);
   }
 
   @override
