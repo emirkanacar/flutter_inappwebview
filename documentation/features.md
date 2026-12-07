@@ -9,6 +9,7 @@ common workflows are collected here.
 | Need | Entry point | Typical platforms |
 | --- | --- | --- |
 | Embed a page in a Flutter screen | `InAppWebView` | Android, iOS, macOS, Windows, Linux, Web |
+| Know when a page has really finished loading | `PageSettledObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Size a WebView to its content in a list | `InAppWebViewAutoHeight` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Retain a WebView across route changes | `InAppWebViewKeepAlive` | Platform dependent |
 | Start a known page before navigation | `InAppWebViewPreloader` | Native WebView platforms |
@@ -429,6 +430,56 @@ if (await session.canStart()) {
 
 Never treat a callback URL as proof of authentication without validating the
 state, nonce, and authorization response with the identity provider.
+
+## Know when a page has really finished
+
+`onLoadStop` fires when the document has loaded. In a single-page app that is
+often before its data, images, and rendering are done. `PageSettledObserver`
+reports when the page has gone quiet: the document has loaded, no `fetch` or
+`XMLHttpRequest` is in flight, no eagerly loaded image is pending, and the
+DOM has not changed for `idleTime` (500 ms by default). Use it to take a
+screenshot, read the page, or hide a loading indicator.
+
+```dart
+class _ArticleScreenState extends State<ArticleScreen> {
+  late final settled = PageSettledObserver(
+    onPageSettled: (event) => setState(() => loading = false),
+  );
+  var loading = true;
+
+  @override
+  void dispose() {
+    settled.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => InAppWebView(
+    initialUrlRequest: URLRequest(url: WebUri('https://example.com')),
+    initialUserScripts: settled.userScripts,
+    onWebViewCreated: settled.onWebViewCreated,
+  );
+}
+```
+
+`await settled.waitForSettled()` completes at once when the current page has
+already settled, and otherwise waits for the next report. Each event carries
+the URL, the time since the document or route started, and a `reason`:
+`idle`, or `timeout` when `timeout` (15 s by default) passed first.
+Single-page-app route changes (`history.pushState`, `replaceState` to a new
+URL, `popstate`) start a new cycle and report again.
+
+Limits:
+
+- Only the main frame is observed. Requests from workers, `<iframe>`s, CSS,
+  and `navigator.sendBeacon` are not counted. WebSocket and EventSource
+  streams stay open and are ignored.
+- Pages that change the DOM without pause (tickers, JavaScript animations)
+  settle by `timeout`; check `event.timedOut`.
+- The script wraps `window.fetch`, `XMLHttpRequest.prototype.send`,
+  `history.pushState`, and `history.replaceState` at document start. A page
+  that replaces them again is not tracked.
+- On Web the page must be same-origin with the app for the bridge to work.
 
 ## Size a WebView to its content
 

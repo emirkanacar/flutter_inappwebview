@@ -93,6 +93,7 @@ Details for each are in `known-issues.md`.
 
 | Record | Still required |
 | --- | --- |
+| Page settled event `PageSettledObserver`, 2026-12-07 ([details](known-issues.md#2026-12-07-page-settled-event-pagesettledobserver)) | WebView run on every platform (Web same-origin) with the real bridge: real fetch/XHR, route change, platform-ready hold, renamed bridge. Script logic passed in Chromium with a stub bridge on 2026-12-07. |
 | Content-height WebView `InAppWebViewAutoHeight`, 2026-12-07 ([details](known-issues.md#2026-12-07-content-height-webview-inappwebviewautoheight)) | A run on every platform (Web same-origin) inside a `ListView`: grow and shrink, non-device-width viewport, renamed bridge, KeepAlive reattach, dispose during a report. |
 | Windows controller channel parity, 2026-12-07 ([details](known-issues.md#2026-12-07-windows-controller-channel-parity)) | Windows build of the new `zoomBy` and `isInFullscreen` handlers; WebView2 runs of `zoomBy`, `isInFullscreen`, `saveWebArchive`, `reloadFromOrigin`, `postUrl`, and `injectJavascriptFileFromUrl` callbacks. |
 | Content blockers fail closed, 2026-11-22 ([details](known-issues.md#2026-11-22-content-blockers-fail-closed-2928)): PR #2928 | Linux: swapping rule sets while loading keeps blocking; invalid rules stop the initial load and cancel navigations; disposing during a compile answers the navigation once. iOS (iOS 27 device) and macOS 27 passed on 2026-12-05. |

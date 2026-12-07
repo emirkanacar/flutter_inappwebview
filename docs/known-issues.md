@@ -15,6 +15,49 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-07 Page settled event (`PageSettledObserver`)
+
+Feature (Forge-local, root package only): `onLoadStop` fires at document load,
+which in single-page apps comes before data requests and rendering finish, so
+applications took screenshots or read pages too early, or hid loading
+indicators while content was still missing.
+
+Implementation: `PageSettledObserver` supplies a document-start, main-frame
+user script and registers the `__flutter_inappwebview_forge_page_settled__`
+handler in `onWebViewCreated`. The script counts in-flight `fetch` and
+`XMLHttpRequest` calls (wrapping `window.fetch` and
+`XMLHttpRequest.prototype.send`), watches the DOM with a `MutationObserver`,
+and reports once `document.readyState` is `complete`, no request is in
+flight, no eager image is incomplete, and nothing changed for `idleTime`.
+After `timeout` it reports with reason `timeout` and the pending request
+count. `history.pushState`, `replaceState` to a new URL, and `popstate`
+start a new cycle. Reports are held until `flutterInAppWebViewPlatformReady`
+(or the bridge's `_platformReady` flag) and then sent; a renamed bridge is
+passed to the page as for `InAppWebViewAutoHeight`. `waitForSettled` first
+reads the page state with `evaluateJavascript` (string or map results), so it
+does not depend on a report arriving after the call; `dispose` is idempotent,
+removes the handler, and fails pending waits with `StateError`.
+
+Evidence: `flutter_inappwebview_forge/test/page_settled_observer_test.dart`
+(8 tests: report parsing and malformed input, handler registration and
+removal, immediate and deferred `waitForSettled`, timeout and dispose,
+renamed bridge, script timings and hooks). Root package tests pass; analyze
+reports no issues for the changed files.
+
+Browser run, 2026-12-07 (Chromium, built-in browser pane, localhost pages
+with the generated script, a stub bridge, and a `fetch` stub that resolves
+after 1200 ms): a page with a delayed `fetch` and DOM update settled at
+1718 ms (`idle`); a `pushState` route with another delayed `fetch` reset the
+state to unsettled and reported again at 1704 ms with the new URL; a page
+mutating every 100 ms reported `timeout` at 2008 ms (timeout 2000 ms); a page
+that settled at 308 ms before the platform-ready event (fired at 1500 ms)
+held the report and sent it at 1509 ms. This exercises the script logic in
+a real engine, not a WebView or the plugin bridge.
+
+Remaining gap: no WebView run yet. Needs Android, iOS, macOS, Windows,
+Linux, and Web (same-origin) with the real bridge: real `fetch` and XHR,
+the route change, the platform-ready hold, and a renamed bridge.
+
 ## 2026-12-07 Content-height WebView (`InAppWebViewAutoHeight`)
 
 Feature (Forge-local, root package only): HTML inside a `ListView` or
