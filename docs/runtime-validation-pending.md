@@ -23,8 +23,8 @@ the remaining gate.
 
 Outside the 125-issue count:
 
-- Seven PR-only records with local implementations: #2243, #2474, #2743,
-  #2823, #2825, #2866, #2871. PRs #2771 and #2853 are resolved on a physical
+- Eight PR-only records with local implementations: #2243, #2474, #2671,
+  #2743, #2823, #2825, #2866, #2871. PRs #2771 and #2853 are resolved on a physical
   iOS 27 device ([#2771](known-issues.md#2771--ios-evaluatejavascript-receives-a-nil-frame),
   [#2853](known-issues.md#pr-2853---ios-platform-view-focus-recovery)).
 - The 2026-11-21 post-export triage records. Post-export issue #2882 is
@@ -81,6 +81,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | --- | --- |
 | #2243 | External picker/provider matrix; Flutter APK wrapper build (blocked by the Gradle 8.13/JDK `OutgoingVariantsReportTask` failure). |
 | #2474 | Older WebView providers without WebMessageListener. |
+| #2671 | iOS 17+ / macOS 14+ proxy override on incognito, container and `sharedCookiesEnabled` WebViews ([details](known-issues.md#2026-12-07-apple-pr-queue-review-and-proxy-override-for-new-data-stores-2671)). |
 | #2743 | Physical API 36 reports `FOR_APP`; `NONE`/`FOR_APP`/`FOR_BROWSER` with Digital Asset Links and WebAuthn flows. |
 | #2871 | Pre-iOS 18 `callAsyncJavaScript` run. Parked: needs a physical iOS 15-17 device; Xcode 27.2 has no pre-18 simulator runtime ([details](known-issues.md#2871--ios-callasyncjavascript-crashes-before-ios-18)). |
 | #2823 | Recorder provider, permission, cancel, returned URI. |

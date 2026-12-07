@@ -402,9 +402,7 @@ void _runSourceContractAssertions() {
     'iOS WebView configuration does not bind containerId to its data store',
   );
   _assert(
-    source.contains('settings.proxySettings') &&
-        source.contains('proxyConfigurations') &&
-        source.contains('ProxySettings.fromMap'),
+    source.contains('ProxyManager.applyProxy(settings: settings.proxySettings'),
     'iOS WebView configuration does not bind proxySettings to its data store',
   );
   _assert(

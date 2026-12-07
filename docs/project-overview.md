@@ -59,7 +59,7 @@ The Android implementation does not ship a plugin-owned JNI/NDK library. The con
 
 ### iOS and macOS
 
-Apple implementations use `WKWebView`. iOS is scene-aware and requires iOS 15.0 or newer; macOS requires 10.14 or newer. Both iOS and macOS retain CocoaPods support and provide Swift Package Manager manifests with FlutterFramework and processed resources. Window presentation must resolve an active scene/window instead of relying on `UIApplicationDelegate.window`.
+Apple implementations use `WKWebView`. iOS is scene-aware and requires iOS 15.0 or newer; macOS requires 10.14 or newer (the macOS examples target 12.0, the lowest deployment target Xcode 27 accepts). Both iOS and macOS retain CocoaPods support and provide Swift Package Manager manifests with FlutterFramework and processed resources. Window presentation must resolve an active scene/window instead of relying on `UIApplicationDelegate.window`.
 
 ### Windows
 

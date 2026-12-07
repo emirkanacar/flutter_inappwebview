@@ -1,5 +1,9 @@
 ## Unreleased
 
+- `ProxyController.setProxyOverride` now reaches incognito and container
+  WebViews and WebViews with `sharedCookiesEnabled` created after the call
+  (iOS 17+). A WebView's own `proxySettings` is no longer lost when
+  `sharedCookiesEnabled` replaces its data store ([#2671](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2671)).
 - WebView controller calls made after the native WebView is torn down (a
   timer or callback during view removal or app shutdown) return their default
   value (`null`, `false`, or nothing) instead of throwing

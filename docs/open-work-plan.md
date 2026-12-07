@@ -84,14 +84,15 @@ any of these.
 | Work package | Related PRs |
 | --- | --- |
 | Linux rendering/build | [#2881](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2881) (EGL re-import; evidence for #2861, not merged), [#2832](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2832), [#2829](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2829) |
-| iOS/macOS crashes and APIs | [#2879](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2879), [#2870](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2870), [#2836](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2836), [#2828](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2828), [#2809](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2809), [#2671](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2671) |
 | Cross-platform stability | [#2817](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2817), [#2756](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2756), [#2722](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2722) |
 | Windows stability/API | [#2869](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2869), [#2838](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2838), [#2806](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2806), [#2786](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2786), [#2768](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2768), [#2708](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2708) |
 | Web and JavaScript bridge | [#2794](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2794), [#2792](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2792), [#2715](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2715), [#2495](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2495) |
 | Toolchain and migration | [#2575](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2575), [#2574](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2574) |
 
-PRs already implemented locally (#2243, #2474, #2743, #2758, #2823,
+PRs already implemented locally (#2243, #2474, #2671, #2743, #2758, #2823,
 #2825, #2866, #2871, #2948, #2952, #2953) are tracked in the runtime register;
+the Apple queue (#2828, #2836, #2879, #2870, #2809) was already in Forge
+([review](known-issues.md#2026-12-07-apple-pr-queue-review-and-proxy-override-for-new-data-stores-2671));
 #2901 and #2909-#2911 were resolved by device runs on 2026-12-05.
 
 ## Leaving this plan

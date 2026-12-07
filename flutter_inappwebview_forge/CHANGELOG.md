@@ -1,5 +1,6 @@
 ## Unreleased
 
+- iOS and macOS: `ProxyController.setProxyOverride` applies to incognito, container and `sharedCookiesEnabled` WebViews ([#2671](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2671)).
 - Android, iOS and macOS: controller calls after the native WebView is torn down return their default value instead of throwing `MissingPluginException` ([#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590)).
 - Windows: `onProcessFailed` lists every frame of the failed process in `frameInfos` instead of skipping frames.
 - Add `InAppWebViewCrashRecovery`: recreates or reloads the WebView with the last URL and scroll position after `onRenderProcessGone` or `onWebContentProcessDidTerminate`, and shows a fallback after repeated crashes. No native code.

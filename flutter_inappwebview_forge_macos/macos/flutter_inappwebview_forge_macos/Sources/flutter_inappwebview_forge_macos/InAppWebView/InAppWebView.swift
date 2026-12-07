@@ -397,11 +397,6 @@ public class InAppWebView: WKWebView, WKUIDelegate,
             } else if settings.cacheEnabled {
                 configuration.websiteDataStore = WKWebsiteDataStore.default()
             }
-            if #available(macOS 14.0, *), let proxyMap = settings.proxySettings,
-               let proxy = ProxySettings.fromMap(map: proxyMap) {
-                configuration.websiteDataStore.proxyConfigurations =
-                    proxy.toProxyConfigurations()
-            }
             if !settings.applicationNameForUserAgent.isEmpty {
                 if let applicationNameForUserAgent = configuration.applicationNameForUserAgent {
                     configuration.applicationNameForUserAgent = applicationNameForUserAgent + " " + settings.applicationNameForUserAgent
@@ -429,6 +424,12 @@ public class InAppWebView: WKWebView, WKUIDelegate,
                         configuration.websiteDataStore.httpCookieStore.setCookie(cookie, completionHandler: nil)
                     }
                 }
+            }
+
+            // After every data store choice above, including sharedCookiesEnabled.
+            if #available(macOS 14.0, *) {
+                ProxyManager.applyProxy(settings: settings.proxySettings,
+                                        to: configuration.websiteDataStore)
             }
             
             if #available(macOS 11.0, *) {

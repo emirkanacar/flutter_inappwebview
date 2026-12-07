@@ -15,6 +15,55 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-07 Apple PR queue review and proxy override for new data stores (#2671)
+
+The "iOS/macOS crashes and APIs" PR queue was checked against the current
+Forge source. Five PRs are already in Forge and need no port:
+
+- [#2828](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2828) (macOS fractional frame drift): implemented as [#2826](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2826);
+  runtime validation is tracked in the runtime register.
+- [#2836](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2836) (`additionalHeaderFields`): implemented as [#2835](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2835) in the
+  platform interface and both Apple packages (2.1.1).
+- [#2879](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2879) (PrintJS semicolon): the `window.print` assignment ends with `;`
+  on iOS and macOS (2.1.1).
+- [#2870](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2870) and [#2809](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2809) (Xcode 26 `WebAuthenticationSession` availability):
+  resolved as [#2830](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2830) with a physical iOS 27 run; the macOS conformance
+  lives on a separate macOS 10.15 type (#2891 source test).
+
+[#2671](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2671) (iOS 17+ WKWebView proxy) is not ported as written: it gives every
+WebView a fresh non-persistent data store, which drops cookies, storage and
+the container API. Its finding is valid, though: `ProxyManager` set the
+override on `WKWebsiteDataStore.nonPersistent()`, which returns a new store on
+every call, so `ProxyController.setProxyOverride` never reached incognito or
+container WebViews. Separately, a WebView's own `proxySettings` was written
+before `sharedCookiesEnabled` could replace the data store, and was lost then.
+
+Fix (iOS 17+, macOS 14+): `ProxyManager` keeps the current override
+(`overrideProxyConfigurations`, `nil` after `clearProxyOverride`) and still
+sets it on the default store. `InAppWebView.preWKWebViewConfiguration` calls
+`ProxyManager.applyProxy(settings:to:)` once, after every data store choice:
+the WebView's own `proxySettings` wins, otherwise the override applies.
+Clearing the override does not change WebViews that already exist with a
+non-default store.
+
+Evidence: `test/proxy_override_source_test.dart` in the iOS and macOS packages
+(2 tests each) fails on the previous source and passes. The iOS package
+source contract now checks the single `applyProxy` call. All iOS (43) and
+macOS (48) package tests pass; the iOS simulator and macOS examples build with
+Xcode 27.2.
+
+macOS examples: Xcode 27 accepts macOS deployment targets from 12.0, so the
+`flutter_inappwebview_forge` and `flutter_inappwebview_forge_macos` macOS
+examples now target 12.0 in the Runner project and Podfile, and the Podfile
+raises pods below 12.0 (FlutterMacOS declares 10.15). The package minimum
+stays macOS 10.14.
+
+Remaining gap (required evidence): on iOS 17+ and macOS 14+, with a local
+proxy, check that a WebView created after `setProxyOverride` uses the proxy
+when it is incognito, uses a `containerId`, or sets `sharedCookiesEnabled`
+without `cacheEnabled`; that its own `proxySettings` wins over the override;
+and that WebViews created after `clearProxyOverride` connect directly.
+
 ## 2026-12-07 Android missing-plugin errors after native WebView teardown (#2590)
 
 Issue [#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590):

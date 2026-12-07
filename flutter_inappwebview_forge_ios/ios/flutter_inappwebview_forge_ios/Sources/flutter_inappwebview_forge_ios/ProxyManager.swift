@@ -40,15 +40,33 @@ public class ProxyManager: ChannelDelegate {
         }
     }
     
+    /// The rules set by `setProxyOverride`, or `nil` after `clearProxyOverride`.
+    /// `WKWebsiteDataStore.nonPersistent()` returns a new store on every call,
+    /// so incognito and container WebViews get the override when they are
+    /// created, through `applyProxy(settings:to:)`.
+    private(set) static var overrideProxyConfigurations: [ProxyConfiguration]? = nil
+
     public func setProxyOverride(_ settings: ProxySettings) {
         let proxyConfigurations = settings.toProxyConfigurations()
+        ProxyManager.overrideProxyConfigurations = proxyConfigurations
         WKWebsiteDataStore.default().proxyConfigurations = proxyConfigurations
-        WKWebsiteDataStore.nonPersistent().proxyConfigurations = proxyConfigurations
     }
     
     public func clearProxyOverride() {
+        ProxyManager.overrideProxyConfigurations = nil
         WKWebsiteDataStore.default().proxyConfigurations = []
-        WKWebsiteDataStore.nonPersistent().proxyConfigurations = []
+    }
+
+    /// Applies the WebView's own `proxySettings`, or else the current
+    /// override, to the data store a new WebView will use. Call it after the
+    /// data store is final.
+    static func applyProxy(settings proxySettingsMap: [String: Any?]?, to dataStore: WKWebsiteDataStore) {
+        if let proxySettingsMap = proxySettingsMap,
+           let proxy = ProxySettings.fromMap(map: proxySettingsMap) {
+            dataStore.proxyConfigurations = proxy.toProxyConfigurations()
+        } else if let overrideProxyConfigurations = overrideProxyConfigurations {
+            dataStore.proxyConfigurations = overrideProxyConfigurations
+        }
     }
 
     public override func dispose() {
