@@ -12,6 +12,7 @@ common workflows are collected here.
 | Know when a page has really finished loading | `PageSettledObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Report uncaught JavaScript errors with stack traces | `JavaScriptErrorObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Recover a WebView after its renderer crashes | `InAppWebViewCrashRecovery` | Android (API 26+), iOS, macOS, Windows, Linux |
+| Report failed and slow fetch/XHR requests and network busy state | `NetworkActivityObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Size a WebView to its content in a list | `InAppWebViewAutoHeight` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Retain a WebView across route changes | `InAppWebViewKeepAlive` | Platform dependent |
 | Start a known page before navigation | `InAppWebViewPreloader` | Native WebView platforms |
@@ -594,6 +595,73 @@ Limits:
 - An unresponsive (hung) renderer is not a crash; handle
   `onRenderProcessUnresponsive` yourself.
 - Not supported on Web, which has no crash callback.
+
+## Report network activity
+
+`NetworkActivityObserver` watches the `fetch` and `XMLHttpRequest` calls a
+page makes. It reports failed and slow requests with method, URL, status,
+outcome, and duration, and tells the app when the page starts and stops
+having requests in flight, for example to show a progress indicator for a
+single-page app after `onLoadStop`. It does not turn on the native
+request-interception settings and does not read headers or bodies.
+
+```dart
+class _ArticleScreenState extends State<ArticleScreen> {
+  bool _loading = false;
+
+  late final network = NetworkActivityObserver(
+    onRequest: (request) => log.warning('$request'),
+    onBusyChanged: (busy) => setState(() => _loading = busy),
+  );
+
+  @override
+  void dispose() {
+    network.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      InAppWebView(
+        initialUrlRequest: URLRequest(url: WebUri('https://example.com')),
+        initialUserScripts: network.userScripts,
+        onWebViewCreated: network.onWebViewCreated,
+      ),
+      if (_loading) const LinearProgressIndicator(),
+    ],
+  );
+}
+```
+
+`log` stands for your own logging code. Options:
+
+- `reportMode`: `failedOrSlow` (default), `failed`, or `all`. A request has
+  failed when it ends with a status of 400 or more, a network error, an
+  abort, or a timeout.
+- `slowThreshold`: 3 seconds by default.
+- `idleDelay`: how long no request must be in flight before
+  `onBusyChanged(false)`; 150 ms by default, so back-to-back requests do not
+  flicker.
+- `includeQuery`: reported URLs lose their query and fragment by default,
+  because these often carry tokens. User name and password are always
+  removed.
+- `maxReportsPerPage`: 200 by default; `await network.droppedCount()` tells
+  how many were dropped after that. `await network.pendingCount()` returns
+  the requests in flight now.
+
+Limits:
+
+- Only the main frame's own JavaScript requests are seen. Navigations, images,
+  scripts, stylesheets, `navigator.sendBeacon`, WebSocket, EventSource, and
+  requests from `<iframe>`s, workers, and service workers are not; use
+  `onReceivedError`, `onReceivedHttpError`, and `onLoadResource` for those.
+- Browsers do not tell a page why a request failed: offline, DNS, TLS, and
+  CORS failures are all `networkError`. A `no-cors` (opaque) response has no
+  readable status and is reported as `success`.
+- For `fetch`, the duration ends when the response headers arrive, not when
+  the body has been read.
+- On Web the page must be same-origin with the app for the bridge to work.
 
 ## Size a WebView to its content
 

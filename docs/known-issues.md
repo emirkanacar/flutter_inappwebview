@@ -76,6 +76,59 @@ processes, Linux killing `WebKitWebProcess`) to confirm the callback fires,
 the new or reloaded WebView loads the last URL, and the scroll position
 returns. Not supported on Web.
 
+## 2026-12-07 Network activity reporting (`NetworkActivityObserver`)
+
+Feature (Forge-local, root package only): applications could see page
+requests only through the native interception settings
+(`useShouldInterceptAjaxRequest`, `useShouldInterceptFetchRequest`), which
+change request handling, or `onLoadResource`, which has no status or outcome.
+There was no way to hear about failed or slow API calls or to know when a
+single-page app was waiting on the network.
+
+Implementation: `NetworkActivityObserver` supplies a document-start,
+main-frame user script and registers the
+`__flutter_inappwebview_forge_network_activity__` handler in
+`onWebViewCreated`. The script wraps `window.fetch` and
+`XMLHttpRequest.prototype.open`/`send` (a `WeakMap` keeps the method and URL),
+and reports `kind`, `method`, `url`, `status`, `outcome` (`success`,
+`httpError` for status 400 or more, `networkError`, `aborted`, `timeout`),
+`duration`, `slow`, and the page URL. URLs are resolved against the page,
+lose user name and password always, and lose query and fragment unless
+`includeQuery` is set; they are cut at 2,048 characters. Filtering by
+`reportMode` and the `maxReportsPerPage` cap happen in the page, so
+unreported requests never cross the bridge; dropped ones are counted
+(`droppedCount()`). Busy state is sent on a 0-to-1 in-flight transition and
+idle after `idleDelay` with nothing in flight. Reports are queued until
+`flutterInAppWebViewPlatformReady` (or `_platformReady`), and only the latest
+busy state is sent then; a renamed bridge is passed to the page as for
+`JavaScriptErrorObserver`. Requests started while the script is delivering a
+report are not tracked, so a bridge built on `fetch` cannot loop.
+`NetworkRequestRecord.fromMap` rejects reports without a known kind and
+outcome, a method, and a finite non-negative duration; `dispose` is
+idempotent.
+
+Evidence: `flutter_inappwebview_forge/test/network_activity_observer_test.dart`
+(7 tests: report parsing, every outcome and kind, malformed input, handler
+registration and removal with busy de-duplication, `pendingCount` and
+`droppedCount`, renamed bridge, script options). Analyze reports no issues
+for the changed files.
+
+Script run, 2026-12-07 (Node/V8 with a fake `window`, `fetch`, and
+`XMLHttpRequest`, not a browser): a 500 response before the bridge was ready
+was held and sent once it was, with credentials, query, and fragment removed
+from the request and page URLs; a fast 200 was not reported in
+`failedOrSlow` mode while a slow `POST` built from a `Request` and a rejected
+fetch were; busy went true then false once; XHR 404, timeout, abort, and
+error and a fetch `AbortError` gave `httpError`, `timeout`, `aborted`,
+`networkError`, and `aborted`; past the cap requests were counted by
+`dropped()` and `pending()` returned to 0; a second injection was a no-op.
+
+Remaining gap: no browser or WebView run yet. Needs Android, iOS, macOS,
+Windows, Linux, and Web (same-origin) with the real bridge: real fetch and
+XHR failures (offline, CORS, abort), an opaque `no-cors` response, busy state
+around an SPA route change, coexistence with `PageSettledObserver` and the
+native fetch/XHR interception scripts, and a renamed bridge.
+
 ## 2026-12-07 JavaScript error reporting (`JavaScriptErrorObserver`)
 
 Feature (Forge-local, root package only): applications had no structured way

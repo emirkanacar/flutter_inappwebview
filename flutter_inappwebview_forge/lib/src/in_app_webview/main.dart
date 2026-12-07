@@ -5,6 +5,7 @@ export 'in_app_webview_preloader.dart';
 export 'in_app_webview_auto_height.dart';
 export 'page_settled_observer.dart';
 export 'javascript_error_observer.dart';
+export 'network_activity_observer.dart';
 export 'in_app_webview_crash_recovery.dart';
 export 'android/main.dart';
 export 'apple/main.dart';

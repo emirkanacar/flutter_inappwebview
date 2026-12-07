@@ -2,6 +2,7 @@
 
 - Windows: `onProcessFailed` lists every frame of the failed process in `frameInfos` instead of skipping frames.
 - Add `InAppWebViewCrashRecovery`: recreates or reloads the WebView with the last URL and scroll position after `onRenderProcessGone` or `onWebContentProcessDidTerminate`, and shows a fallback after repeated crashes. No native code.
+- Add `NetworkActivityObserver`: reports failed and slow `fetch`/XHR requests (method, URL without query, status, outcome, duration) and when the page starts and stops having requests in flight. No native code.
 - Add `JavaScriptErrorObserver`: reports uncaught JavaScript errors and unhandled promise rejections with message, type, location, and stack trace, including errors raised before the bridge is ready. No native code.
 - Add `PageSettledObserver`: reports when a page or single-page-app route has stopped loading and changing (no `fetch`/XHR in flight, DOM idle), later than `onLoadStop`; `waitForSettled()` awaits it. No native code.
 - Add `InAppWebViewAutoHeight`: sizes an `InAppWebView` to its page content (measured in the page with a `ResizeObserver`) so HTML can sit in a `ListView` or `Column`; no native code.
