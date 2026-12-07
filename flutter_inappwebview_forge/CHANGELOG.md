@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Android: controller calls after the native WebView is torn down return their default value instead of throwing `MissingPluginException` ([#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590)).
+- Android, iOS and macOS: controller calls after the native WebView is torn down return their default value instead of throwing `MissingPluginException` ([#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590)).
 - Windows: `onProcessFailed` lists every frame of the failed process in `frameInfos` instead of skipping frames.
 - Add `InAppWebViewCrashRecovery`: recreates or reloads the WebView with the last URL and scroll position after `onRenderProcessGone` or `onWebContentProcessDidTerminate`, and shows a fallback after repeated crashes. No native code.
 - Add `InAppWebViewNavigationGuard`: decides navigations from host and scheme lists through `shouldOverrideUrlLoading`, opening `tel:`, `mailto:`, store, and `intent:` links and off-list hosts externally and blocking `file:`, `data:`, `javascript:`, and `http` by default. No native code.

@@ -1,5 +1,9 @@
 ## Unreleased
 
+- WebView controller calls made after the native WebView is torn down (a
+  timer or callback during view removal or app shutdown) return their default
+  value (`null`, `false`, or nothing) instead of throwing
+  `MissingPluginException`. Native errors are unchanged ([#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590)).
 - A pending `callAsyncJavaScript` now completes with `WebView navigation started`
   when a navigation begins, as on iOS. Before, a navigation that dropped the
   call could surface WebKit's "Completion handler for function call is no

@@ -62,9 +62,23 @@ files. Dart-only change; no native build was needed.
 Remaining gap (required evidence): an Android device run that calls the
 controller from a timer while the WebView is removed, during
 `SystemNavigator.pop()` / activity finish, and after KeepAlive and headless
-transfers, checking that no `MissingPluginException` reaches the app. iOS and
-macOS still catch this only for `goBack()`; other Apple methods can throw it
-in the same teardown window.
+transfers, checking that no `MissingPluginException` reaches the app.
+
+iOS and macOS follow-up (2026-12-07): the Apple `ChannelDelegate.dispose()`
+also removes the handler (`setMethodCallHandler(nil)`), and before this only
+the iOS `goBack()` caught the exception (#2711). The iOS and macOS WebView
+controllers now use the same `WebViewMethodChannel`. On both platforms
+`WebViewChannelDelegate` answers `nil` when the WebView no longer accepts
+callbacks, and answers `FlutterMethodNotImplemented` only for an unknown
+method and for the InAppBrowser-only `close`, `show`, `hide` and `isHidden`,
+which keep the plain InAppBrowser channel. The iOS `goBack()` catch stays and
+is now redundant. Evidence:
+`flutter_inappwebview_forge_ios/test/detached_native_channel_test.dart` and
+`flutter_inappwebview_forge_macos/test/detached_native_channel_test.dart`
+(3 tests each) failed before the change and pass after it; all 41 iOS and 46
+macOS package tests pass. Remaining gap: the same device runs on iOS and
+macOS (WebView removed while a timer calls it, app or window close, KeepAlive
+and headless transfers).
 
 ## 2026-12-07 Windows `onProcessFailed` frame list skipped frames
 

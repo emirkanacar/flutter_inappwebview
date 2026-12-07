@@ -1,5 +1,9 @@
 ## Unreleased
 
+- WebView controller calls made after the native WebView is torn down (a
+  timer or callback during view removal or app shutdown) return their default
+  value (`null`, `false`, or nothing) instead of throwing
+  `MissingPluginException`. Native errors are unchanged ([#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590)).
 - `isLockdownModeEnabled: false` no longer freezes the app on iOS 27, where
   WebKit's setter for `false` never returns. Only `true` is assigned; `false`
   and `nil` keep WebKit's value, so `false` cannot turn off Lockdown for a

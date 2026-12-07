@@ -14,6 +14,7 @@ import '../print_job/main.dart';
 import '../web_message/main.dart';
 import '../web_storage/web_storage.dart';
 import '_static_channel.dart';
+import '_webview_method_channel.dart';
 import 'headless_in_app_webview.dart';
 
 /// Object specifying creation parameters for creating a [MacOSInAppWebViewController].
@@ -87,7 +88,7 @@ class MacOSInAppWebViewController extends PlatformInAppWebViewController
                 params,
               ),
       ) {
-    channel = MethodChannel('com.emirkanacar/flutter_inappwebview_$id');
+    channel = WebViewMethodChannel('com.emirkanacar/flutter_inappwebview_$id');
     handler = handleMethod;
     initMethodCallHandler();
 
