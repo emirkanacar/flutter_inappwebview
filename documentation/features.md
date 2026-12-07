@@ -13,6 +13,7 @@ common workflows are collected here.
 | Report uncaught JavaScript errors with stack traces | `JavaScriptErrorObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Recover a WebView after its renderer crashes | `InAppWebViewCrashRecovery` | Android (API 26+), iOS, macOS, Windows, Linux |
 | Report failed and slow fetch/XHR requests and network busy state | `NetworkActivityObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
+| Decide which URLs load, open in another app, or are blocked | `InAppWebViewNavigationGuard` | Android, iOS, macOS, Windows, Linux |
 | Size a WebView to its content in a list | `InAppWebViewAutoHeight` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Retain a WebView across route changes | `InAppWebViewKeepAlive` | Platform dependent |
 | Start a known page before navigation | `InAppWebViewPreloader` | Native WebView platforms |
@@ -662,6 +663,77 @@ Limits:
 - For `fetch`, the duration ends when the response headers arrive, not when
   the body has been read.
 - On Web the page must be same-origin with the app for the bridge to work.
+
+## Guard navigation
+
+`InAppWebViewNavigationGuard` decides every navigation from declared host
+and scheme lists, through `shouldOverrideUrlLoading`: your own pages load,
+`tel:`, `mailto:`, store, and `intent:` links open in another app, other
+sites open in the browser, and `file:`, `data:`, `javascript:`, and plain
+`http` navigations are blocked.
+
+```dart
+final guard = InAppWebViewNavigationGuard(
+  allowedHosts: ['example.com', '*.example.com'],
+  onOpenExternally: (request) =>
+      launchUrl(request.url!, mode: LaunchMode.externalApplication),
+  onBlocked: (request, reason) => debugPrint('Blocked ($reason): $request'),
+);
+
+InAppWebView(
+  initialUrlRequest: URLRequest(url: WebUri('https://example.com')),
+  initialSettings: InAppWebViewSettings(useShouldOverrideUrlLoading: true),
+  shouldOverrideUrlLoading: guard.shouldOverrideUrlLoading,
+);
+```
+
+`launchUrl` comes from the `url_launcher` package; this package does not
+depend on it. `useShouldOverrideUrlLoading: true` is required.
+
+Rules for a main-frame navigation, in order:
+
+1. No URL or no scheme: blocked.
+2. A scheme in `externalSchemes` (by default `tel`, `mailto`, `sms`,
+   `facetime`, `facetime-audio`, `geo`, `maps`, `intent`, `market`,
+   `itms-apps`, `itms-appss`): opened externally.
+3. A scheme not in `allowedSchemes` (by default `https` and `about`):
+   blocked. Add `http` or your own scheme when you need it.
+4. A host in `blockedHosts`: blocked.
+5. `allowedHosts` is not empty and the host is not in it:
+   `hostNotAllowedDecision`, opened externally by default or blocked.
+6. Otherwise: allowed.
+
+Host patterns are an exact host (`example.com`) or a wildcard
+(`*.example.com`) that matches subdomains but not `example.com` itself;
+case, a trailing dot, and the port are ignored. A `decide` callback runs
+before the rules and can return a decision, or `null` to apply them.
+`guard.evaluate(request)` applies the rules alone, for example to check a
+URL before loading it from your own code.
+
+Options:
+
+- `requireUserGestureForExternal`: open another app only when the platform
+  reports a user gesture (Android) or a link activation (iOS, macOS,
+  Windows), so a page script or redirect cannot. Linux reports neither, so
+  every external URL is blocked there with this option, and Android can
+  report no gesture for some real taps.
+- `guardSubFrames`: also check `<iframe>` navigations; they are blocked
+  rather than opened externally. Android does not report them.
+- For `intent:` URLs, `request.androidIntent` gives the target scheme,
+  package, and `S.browser_fallback_url` (only `http`/`https`). Check a
+  fallback with `guard.evaluate` before loading it.
+
+If `onOpenExternally` is missing, returns `false`, or throws, the navigation
+stays cancelled and `onBlocked` gets `externalLaunchFailed`.
+
+Limits:
+
+- Not guarded: the initial URL and URLs the app loads itself (Android does
+  not report them), `POST` navigations on Android, and links that open a new
+  window (handle `onCreateWindow`).
+- The Web platform has no `shouldOverrideUrlLoading`.
+- The guard decides navigations only; it does not filter sub-resource
+  requests such as images or `fetch` calls. Use content blockers for those.
 
 ## Size a WebView to its content
 

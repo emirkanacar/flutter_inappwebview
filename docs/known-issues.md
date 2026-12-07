@@ -76,6 +76,52 @@ processes, Linux killing `WebKitWebProcess`) to confirm the callback fires,
 the new or reloaded WebView loads the last URL, and the scroll position
 returns. Not supported on Web.
 
+## 2026-12-07 Navigation guard (`InAppWebViewNavigationGuard`)
+
+Feature (Forge-local, root package only): applications wrote their own
+`shouldOverrideUrlLoading` to keep a WebView on their sites, send `tel:`,
+`mailto:`, store, and `intent:` links to other apps, and stop `file:` or
+`javascript:` navigations. Hand-written versions often compare hosts with
+`contains`/`endsWith` without a dot boundary, or forget non-HTTP schemes.
+
+Implementation: `InAppWebViewNavigationGuard.check` takes a
+`NavigationGuardRequest` built from the `NavigationAction` and returns
+`ALLOW` or `CANCEL`. Rules for the main frame: no scheme blocks
+(`invalidUrl`); `externalSchemes` open externally; schemes outside
+`allowedSchemes` (default `https`, `about`) block; `http`/`https` without a
+host block; `blockedHosts` block; hosts outside a non-empty `allowedHosts`
+follow `hostNotAllowedDecision` (default open externally). Host patterns are
+exact or `*.` subdomain wildcards compared on the lower-cased host without
+trailing dots, so `example.com.evil.test` and `evilexample.com` do not
+match. The scheme is read from the raw URL, so `intent:` URLs that
+`Uri.parse` rejects are still recognized. Sub frames are allowed unless
+`guardSubFrames` is set, and are never opened externally.
+`requireUserGestureForExternal` needs `hasGesture == true` or
+`NavigationType.LINK_ACTIVATED`. A `decide` callback runs first; `null` or a
+throw falls back to the rules. External launches are not awaited by the
+navigation; a missing, failing, or `false` `onOpenExternally` reports
+`externalLaunchFailed` through `onBlocked`, and a throwing `onBlocked` does
+not change the policy. `AndroidIntentUrl` parses `scheme`, `package`,
+`action`, the target URL, and an `http`/`https`-only browser fallback. The
+guard holds no WebView state.
+
+Evidence: `flutter_inappwebview_forge/test/in_app_webview_navigation_guard_test.dart`
+(15 tests: scheme and host reading, user-initiated detection, navigation
+action mapping, intent parsing and unsafe fallback, default schemes, host
+allow and block lists with look-alike hosts, sub frames, gesture
+requirement, custom schemes, policies and callbacks, missing handler,
+`decide` override and fallback, throwing listener,
+`shouldOverrideUrlLoading`). Analyze reports no issues for the changed
+files.
+
+Remaining gap: no WebView run yet. Needs Android, iOS, macOS, Windows, and
+Linux: a link to an allowed host, an off-list host opened in the browser, a
+`tel:` and an `intent:` link, a blocked `file:` link, a redirect to a
+blocked host, `requireUserGestureForExternal` on a scripted
+`location.href = 'tel:...'`, and `guardSubFrames` on iOS/macOS. Android
+`CANCEL` behavior for HTTP(S) main-frame navigations follows the existing
+Forge note on `shouldOverrideUrlLoading`.
+
 ## 2026-12-07 Network activity reporting (`NetworkActivityObserver`)
 
 Feature (Forge-local, root package only): applications could see page
