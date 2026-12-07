@@ -10,6 +10,7 @@ common workflows are collected here.
 | --- | --- | --- |
 | Embed a page in a Flutter screen | `InAppWebView` | Android, iOS, macOS, Windows, Linux, Web |
 | Know when a page has really finished loading | `PageSettledObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
+| Report uncaught JavaScript errors with stack traces | `JavaScriptErrorObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Size a WebView to its content in a list | `InAppWebViewAutoHeight` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Retain a WebView across route changes | `InAppWebViewKeepAlive` | Platform dependent |
 | Start a known page before navigation | `InAppWebViewPreloader` | Native WebView platforms |
@@ -479,6 +480,59 @@ Limits:
 - The script wraps `window.fetch`, `XMLHttpRequest.prototype.send`,
   `history.pushState`, and `history.replaceState` at document start. A page
   that replaces them again is not tracked.
+- On Web the page must be same-origin with the app for the bridge to work.
+
+## Report JavaScript errors
+
+`onConsoleMessage` only sees what the page writes to the console.
+`JavaScriptErrorObserver` listens for uncaught errors and unhandled promise
+rejections itself and reports each one with its message, type (`TypeError`),
+script URL, line, column, stack trace, and page URL, ready to log or forward
+to a crash reporter.
+
+```dart
+class _ArticleScreenState extends State<ArticleScreen> {
+  late final errors = JavaScriptErrorObserver(
+    onError: (error) => crashReporter.recordError(
+      error.toString(),
+      StackTrace.fromString(error.stack ?? ''),
+    ),
+  );
+
+  @override
+  void dispose() {
+    errors.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => InAppWebView(
+    initialUrlRequest: URLRequest(url: WebUri('https://example.com')),
+    initialUserScripts: errors.userScripts,
+    onWebViewCreated: errors.onWebViewCreated,
+  );
+}
+```
+
+`crashReporter` stands for your own reporting code. Errors raised while the
+page starts, before the JavaScript bridge is ready, are held and sent once it
+is. To combine it with other helpers, concatenate their user scripts:
+`initialUserScripts: UnmodifiableListView([...errors.userScripts,
+...settled.userScripts])`.
+
+Limits:
+
+- Only the main frame is observed; errors in `<iframe>`s and workers are not
+  reported.
+- Failed image, script, and stylesheet loads are not script errors and are
+  not reported; use `onReceivedError` and `onReceivedHttpError` for those.
+- Errors thrown by a cross-origin script loaded without `crossorigin` and
+  CORS headers arrive as `Script error.` with no location or stack: the
+  browser hides the details.
+- At most `maxErrorsPerPage` (50 by default) errors are sent per document;
+  `await errors.droppedCount()` tells how many were dropped after that.
+- Stack trace text differs between Chromium, WebKit, and Gecko; messages are
+  cut at 4,000 and stacks at 16,000 characters.
 - On Web the page must be same-origin with the app for the bridge to work.
 
 ## Size a WebView to its content
