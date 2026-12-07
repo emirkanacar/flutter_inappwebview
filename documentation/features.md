@@ -11,6 +11,7 @@ common workflows are collected here.
 | Embed a page in a Flutter screen | `InAppWebView` | Android, iOS, macOS, Windows, Linux, Web |
 | Know when a page has really finished loading | `PageSettledObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Report uncaught JavaScript errors with stack traces | `JavaScriptErrorObserver` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
+| Recover a WebView after its renderer crashes | `InAppWebViewCrashRecovery` | Android (API 26+), iOS, macOS, Windows, Linux |
 | Size a WebView to its content in a list | `InAppWebViewAutoHeight` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Retain a WebView across route changes | `InAppWebViewKeepAlive` | Platform dependent |
 | Start a known page before navigation | `InAppWebViewPreloader` | Native WebView platforms |
@@ -534,6 +535,65 @@ Limits:
 - Stack trace text differs between Chromium, WebKit, and Gecko; messages are
   cut at 4,000 and stacks at 16,000 characters.
 - On Web the page must be same-origin with the app for the bridge to work.
+
+## Recover from WebView crashes
+
+The page's render or web content process can die: it crashes, or the system
+ends it to reclaim memory. The WebView then shows a blank page, and on
+Android the app itself is ended unless `onRenderProcessGone` is set.
+`InAppWebViewCrashRecovery` handles both crash callbacks: after
+`onRenderProcessGone` it creates the WebView again with the last URL, and
+after `onWebContentProcessDidTerminate` it reloads it. The scroll position
+from before the crash is restored once the same URL finishes loading.
+
+```dart
+InAppWebViewCrashRecovery(
+  onCrash: (event) => log('$event'),
+  fallbackBuilder: (context, retry) => Center(
+    child: TextButton(onPressed: retry, child: const Text('Reload page')),
+  ),
+  builder: (context, recovery) => InAppWebView(
+    initialUrlRequest: URLRequest(
+      url: recovery.restoreUrl ?? WebUri('https://example.com'),
+    ),
+    onWebViewCreated: recovery.onWebViewCreated,
+    onLoadStop: recovery.onLoadStop,
+    onUpdateVisitedHistory: recovery.onUpdateVisitedHistory,
+    onScrollChanged: recovery.onScrollChanged,
+    onRenderProcessGone: recovery.onRenderProcessGone,
+    onWebContentProcessDidTerminate: recovery.onWebContentProcessDidTerminate,
+  ),
+)
+```
+
+`restoreUrl` is `null` until the first crash; use it in place of your initial
+URL. If your code needs the controller as well, call the `recovery` callback
+from your own: `onWebViewCreated: (c) { recovery.onWebViewCreated(c);
+_controller = c; }`. A recreated WebView calls `onWebViewCreated` again with a
+new controller.
+
+Which callback each platform uses:
+
+| Platform | Callback | Action |
+| --- | --- | --- |
+| Android 8.0+ (API 26) | `onRenderProcessGone` | recreate |
+| iOS, macOS | `onWebContentProcessDidTerminate` | reload |
+| Windows | `onWebContentProcessDidTerminate` (render process exit) | reload |
+| Windows | `onRenderProcessGone` (browser process exit) | recreate |
+| Linux | `onRenderProcessGone` (web process terminated) | recreate |
+
+Limits:
+
+- More than `maxRecoveries` (3) crashes within `recoveryWindow` (1 minute)
+  stop recovery, and `fallbackBuilder` is shown; its `retry` starts again.
+- Only the URL and scroll position come back. POST bodies, form input,
+  `sessionStorage` state, and other in-page state are lost; a page loaded
+  with `initialData` must be rebuilt by your builder.
+- Do not combine it with `InAppWebViewKeepAlive`: the keep-alive would
+  reattach the dead WebView.
+- An unresponsive (hung) renderer is not a crash; handle
+  `onRenderProcessUnresponsive` yourself.
+- Not supported on Web, which has no crash callback.
 
 ## Size a WebView to its content
 

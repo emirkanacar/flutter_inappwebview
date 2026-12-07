@@ -15,6 +15,46 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-07 WebView crash recovery (`InAppWebViewCrashRecovery`)
+
+Feature (Forge-local, root package only): when the render or web content
+process died, the WebView stayed blank and applications had to write their
+own recovery from the crash callbacks. On Android without an
+`onRenderProcessGone` callback the app process is ended.
+
+Implementation: `InAppWebViewCrashRecovery` is a widget whose builder
+receives a `WebViewCrashRecoveryController` with callbacks to forward. It
+tracks the last URL (`onUpdateVisitedHistory`, `onLoadStop`) and scroll
+position (`onScrollChanged`). After `onRenderProcessGone` (Android API 26+,
+Windows browser process exit, Linux web process termination) it changes the
+`KeyedSubtree` key so the platform view is created again, and exposes the
+last URL as `restoreUrl`. After `onWebContentProcessDidTerminate` (iOS,
+macOS, Windows render process exit) it calls `reload()`, and recreates the
+WebView if the reload fails. The scroll position is restored with `scrollTo`
+on the first `onLoadStop` of the same URL; scroll events during that load
+are ignored. Callbacks from a controller other than the current one, and a
+second report for the same failed controller, are ignored. More than
+`maxRecoveries` failures within `recoveryWindow` show `fallbackBuilder`,
+whose `retry` resets the count. Every crash is reported through `onCrash`
+with kind, action, attempt, `didCrash`, and URL; an exception thrown by
+`onCrash` is sent to `FlutterError.reportError`. No native change is needed:
+the Android client already marks the renderer lost, restores fullscreen
+state, and returns `true` when the callback is set.
+
+Evidence: `flutter_inappwebview_forge/test/in_app_webview_crash_recovery_test.dart`
+(7 widget tests with a fake controller: recreate with restore URL and scroll,
+no scroll restore on another URL or when disabled, reload after content
+process termination, recreate when reload fails, duplicate and stale
+reports, give up and retry, throwing `onCrash`). Analyze reports no issues
+for the changed files.
+
+Remaining gaps: not run on a device. Each platform needs a forced crash
+(Android `chrome://crash` or `chrome://kill`, iOS/macOS killing the
+`WebContent` process, Windows ending the msedgewebview2 renderer and browser
+processes, Linux killing `WebKitWebProcess`) to confirm the callback fires,
+the new or reloaded WebView loads the last URL, and the scroll position
+returns. Not supported on Web.
+
 ## 2026-12-07 JavaScript error reporting (`JavaScriptErrorObserver`)
 
 Feature (Forge-local, root package only): applications had no structured way
