@@ -1,4 +1,5 @@
-// Web browser runtime diagnostic (#2811, #2793, #2955, Web Sandbox.ALLOW_ALL).
+// Web browser runtime diagnostic (#2811, #2793, #2955, #2792, Web
+// Sandbox.ALLOW_ALL).
 //
 // There is no chromedriver-based Web integration runner in this repository,
 // so this is an app entry point instead of a test. Build it with the JS and
@@ -86,6 +87,11 @@ class _DiagnosticState extends State<_Diagnostic> {
       await _crossOrigin(crossUrl);
     } catch (e) {
       _check('cross-origin', false, e);
+    }
+    try {
+      await _loadData(sameUrl);
+    } catch (e) {
+      _check('loadData', false, e);
     }
     try {
       await _sandbox(sameUrl);
@@ -247,6 +253,125 @@ class _DiagnosticState extends State<_Diagnostic> {
     // initial data (docs/project-overview.md).
     final current = await controller.getUrl();
     _check('cross.getUrl.null', current == null, current);
+  }
+
+  // #2792: HTML from initialData/loadData goes into srcdoc, so the document
+  // is same-origin with the app unless the sandbox leaves out
+  // allow-same-origin. A data: URI made it opaque and every contentWindow
+  // feature failed.
+  Future<void> _loadData(WebUri sameUrl) async {
+    const html =
+        '<!DOCTYPE html><html><body><p id="d">forge-2792</p></body></html>';
+    final created = Completer<InAppWebViewController>();
+    // onLoadStop URLs in order; nextLoad() waits for the next one.
+    final pendingLoads = <WebUri?>[];
+    Completer<WebUri?>? loadWaiter;
+    void onLoad(WebUri? url) {
+      final waiter = loadWaiter;
+      loadWaiter = null;
+      waiter != null ? waiter.complete(url) : pendingLoads.add(url);
+    }
+
+    Future<WebUri?> nextLoad() {
+      if (pendingLoads.isNotEmpty) {
+        return Future.value(pendingLoads.removeAt(0));
+      }
+      return (loadWaiter = Completer<WebUri?>()).future;
+    }
+
+    final console = Completer<String>();
+    await _show(
+      InAppWebView(
+        key: UniqueKey(),
+        initialData: InAppWebViewInitialData(data: html),
+        onWebViewCreated: created.complete,
+        onLoadStop: (c, u) => onLoad(u),
+        onConsoleMessage: (c, m) {
+          if (m.message.contains('forge-console 2792') &&
+              !console.isCompleted) {
+            console.complete(m.message);
+          }
+        },
+      ),
+    );
+    final controller = await _wait(created.future);
+    final firstLoad = await _wait(nextLoad());
+    _check('loadData.onLoadStop', firstLoad != null, firstLoad);
+    if (controller == null) return;
+
+    final text = await controller.evaluateJavascript(
+      source: "document.getElementById('d').textContent",
+    );
+    _check('loadData.evaluateJavascript', text == 'forge-2792', text);
+    await controller.evaluateJavascript(
+      source: "console.log('forge-console 2792');",
+    );
+    final message = await _wait(console.future, 5);
+    _check('loadData.onConsoleMessage', message != null, message);
+    final url = await controller.getUrl();
+    _check('loadData.getUrl', url.toString() == 'about:srcdoc', url);
+
+    await controller.evaluateJavascript(source: 'window.__forge2792 = 1;');
+    await controller.reload();
+    final reloaded = await _wait(nextLoad());
+    final afterReload = await controller.evaluateJavascript(
+      source:
+          "typeof window.__forge2792 + ':' + "
+          "document.getElementById('d').textContent",
+    );
+    _check(
+      'loadData.reload',
+      reloaded != null && afterReload == 'undefined:forge-2792',
+      'url=$reloaded value=$afterReload',
+    );
+
+    // A URL load after loadData must replace the srcdoc document.
+    await controller.loadUrl(urlRequest: URLRequest(url: sameUrl));
+    final urlLoad = await _wait(nextLoad());
+    final path = await controller.evaluateJavascript(
+      source: 'location.pathname',
+    );
+    final srcdocLeft = _evalString(
+      "String(document.querySelector('iframe[srcdoc]') !== null)",
+    );
+    _check(
+      'loadData.thenLoadUrl',
+      path == '/diag/same.html' && srcdocLeft == 'false',
+      'url=$urlLoad path=$path srcdocLeft=$srcdocLeft',
+    );
+
+    // Without allow-same-origin the document keeps an opaque origin.
+    final isolatedCreated = Completer<InAppWebViewController>();
+    final isolatedLoaded = Completer<void>();
+    await _show(
+      InAppWebView(
+        key: UniqueKey(),
+        initialData: InAppWebViewInitialData(data: html),
+        initialSettings: InAppWebViewSettings(
+          iframeSandbox: {Sandbox.ALLOW_SCRIPTS},
+        ),
+        onWebViewCreated: isolatedCreated.complete,
+        onLoadStop: (c, u) {
+          if (!isolatedLoaded.isCompleted) isolatedLoaded.complete();
+        },
+      ),
+    );
+    final isolated = await _wait(isolatedCreated.future);
+    await _wait(isolatedLoaded.future);
+    Object? isolatedValue;
+    Object? isolatedError;
+    try {
+      isolatedValue = await isolated?.evaluateJavascript(
+        source: "document.getElementById('d').textContent",
+      );
+    } catch (e) {
+      isolatedError = e;
+    }
+    _check(
+      'loadData.sandboxIsolated',
+      isolated != null && isolatedValue == null,
+      'value=$isolatedValue error=$isolatedError',
+    );
   }
 
   Future<void> _sandbox(WebUri url) async {

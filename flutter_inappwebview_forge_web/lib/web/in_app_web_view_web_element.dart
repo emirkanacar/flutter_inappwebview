@@ -11,6 +11,7 @@ import 'package:flutter_inappwebview_forge_platform_interface/flutter_inappwebvi
 import 'package:web/web.dart';
 
 import 'headless_inappwebview_manager.dart';
+import 'iframe_data_source.dart';
 import 'iframe_sandbox.dart';
 import 'in_app_webview_manager.dart';
 import 'js_bridge.dart';
@@ -442,10 +443,12 @@ class InAppWebViewWebElement implements Disposable {
   Future<void> loadUrl({required URLRequest urlRequest}) async {
     if ((urlRequest.method == null || urlRequest.method == "GET") &&
         (urlRequest.headers == null || urlRequest.headers!.isEmpty)) {
-      iframe.src = urlRequest.url.toString();
+      _setIFrameSrc(urlRequest.url.toString());
     } else {
       try {
-        iframe.src = _convertHttpResponseToData(await _makeRequest(urlRequest));
+        _setIFrameSrc(
+          _convertHttpResponseToData(await _makeRequest(urlRequest)),
+        );
       } catch (e) {
         log(
           'Can\'t load the URLRequest for "${urlRequest.url}". Probably caused by a CORS policy error.',
@@ -458,7 +461,7 @@ class InAppWebViewWebElement implements Disposable {
             name: runtimeType.toString(),
             error: e,
           );
-          iframe.src = urlRequest.url.toString();
+          _setIFrameSrc(urlRequest.url.toString());
         }
       }
     }
@@ -468,14 +471,42 @@ class InAppWebViewWebElement implements Disposable {
     required String data,
     String mimeType = "text/html",
   }) async {
-    iframe.src = 'data:$mimeType,${Uri.encodeComponent(data)}';
+    // HTML goes into srcdoc so that the document can be same-origin with the
+    // app, as the iframe sandbox allows (#2792); see [iframeDataSource].
+    final source = iframeDataSource(data: data, mimeType: mimeType);
+    final srcdoc = source.srcdoc;
+    if (srcdoc != null) {
+      iframe.setAttribute('srcdoc', srcdoc);
+    } else {
+      _setIFrameSrc(source.src!);
+    }
   }
 
   Future<void> loadFile({required String assetFilePath}) async {
-    iframe.src = assetFilePath;
+    _setIFrameSrc(assetFilePath);
+  }
+
+  /// Loads [url] in the iframe. A srcdoc attribute wins over src, so a
+  /// document from [loadData] has to be removed first.
+  void _setIFrameSrc(String url) {
+    iframe.removeAttribute('srcdoc');
+    iframe.src = url;
+  }
+
+  /// The URL of the iframe's current source: `about:srcdoc` for a document
+  /// from [loadData], otherwise the src attribute.
+  String _iframeSourceUrl() {
+    return iframe.hasAttribute('srcdoc') ? 'about:srcdoc' : iframe.src;
   }
 
   Future<void> reload() async {
+    // A srcdoc document in a sandbox without allow-same-origin cannot be
+    // reloaded through its location, and iframe.src is not its URL.
+    final srcdoc = iframe.getAttribute('srcdoc');
+    if (srcdoc != null) {
+      iframe.setAttribute('srcdoc', srcdoc);
+      return;
+    }
     jsWebView?.reload();
   }
 
@@ -503,7 +534,7 @@ class InAppWebViewWebElement implements Disposable {
     String? url = jsWebView?.getUrl()?.toDart;
     if (!_hasLoadedDocument &&
         (url == null || url.isEmpty || url == 'about:blank')) {
-      url = iframe.src;
+      url = _iframeSourceUrl();
     }
     return url;
   }
@@ -574,7 +605,7 @@ class InAppWebViewWebElement implements Disposable {
   }
 
   Future<String?> getOriginalUrl() async {
-    return iframe.src;
+    return _iframeSourceUrl();
   }
 
   Future<String?> getSelectedText() async {

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Web: `loadData`/`initialData` HTML is same-origin with the app unless `iframeSandbox` leaves out `Sandbox.ALLOW_SAME_ORIGIN`, so `evaluateJavascript`, `onConsoleMessage` and the JavaScript bridge work on it ([#2792](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2792)).
 - iOS and macOS: `ProxyController.setProxyOverride` applies to incognito, container and `sharedCookiesEnabled` WebViews ([#2671](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2671)).
 - Android, iOS and macOS: controller calls after the native WebView is torn down return their default value instead of throwing `MissingPluginException` ([#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590)).
 - Windows: `onProcessFailed` lists every frame of the failed process in `frameInfos` instead of skipping frames.

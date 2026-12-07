@@ -15,6 +15,80 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-07 Web/JS PR queue review and Web `loadData` origin (#2792)
+
+The "Web and JavaScript bridge" PR queue was checked against the current
+Forge source.
+
+- [#2794](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2794) (`bridgeEvents` and typed handler helpers): already in Forge as
+  [#2793](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2793) (root package 2.1.57), with Web JS/Wasm,
+  Android, iOS and macOS runtime runs.
+- [#2715](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2715) (AJAX interception in iframes) is not ported. It sets the
+  interception flag on `window.top` instead of the frame's own window. In a
+  same-origin iframe that overwrites the top window's flag, so a frame that
+  loads later turns interception back on after the app switched it off at
+  runtime. In a cross-origin iframe, reading the bridge object on `window.top`
+  throws a `SecurityError` and the rest of the script never runs. Interception
+  stops there only because of that exception. Apps that need to keep AJAX
+  interception out of third-party frames, such as captchas, already have
+  `pluginScriptsForMainFrameOnly` and `pluginScriptsOriginAllowList`.
+- [#2495](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2495) (move `web_support.js` functions to Dart) is not ported. It is a
+  refactor with no behavior change, and the bundle is now built from
+  `web_support/src` and checked by the #2955 bundle test.
+- [#2792](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2792) (Web `loadData` origin) is fixed, see below. The 2.0.7 row of
+  the resolution log lists this PR next to #2737, but the `data:` URI was
+  still in place.
+
+Root cause: `loadData` and `initialData` put HTML in a `data:` URI. A `data:`
+document always has an opaque origin, so `evaluateJavascript` returned
+`null`, `onConsoleMessage`, `onLoadStop`, `getUrl`, `reload` and history
+calls did nothing, and the JavaScript bridge was never injected. No error
+reached the app.
+
+Fix (Web 1.0.5 Unreleased): `iframeDataSource` (`lib/web/iframe_data_source.dart`)
+puts `text/html` data (any case, with parameters) in the iframe's `srcdoc`
+attribute. Other MIME types keep a `data:` URL, because `srcdoc` is always
+parsed as HTML. URL and file loads go through `_setIFrameSrc`, which removes
+`srcdoc` first, since `srcdoc` wins over `src`. `reload` sets `srcdoc` again
+instead of using the document's location. `getUrl` (before the document
+loads) and `getOriginalUrl` report `about:srcdoc` while a `srcdoc` document is
+loaded.
+
+Threat-model decision (2026-12-07, maintainer): a `srcdoc` document gets
+the origin that the iframe sandbox allows. The default Web sandbox is none,
+so `loadData` HTML now runs with the app's origin and can reach the app's
+storage, cookies and DOM, like a same-origin `loadUrl` page. Content the app
+does not trust must be loaded with an `iframeSandbox` that leaves out
+`Sandbox.ALLOW_SAME_ORIGIN`. The document then keeps an opaque origin, and
+`evaluateJavascript` fails closed as before. No new setting was added.
+
+Evidence:
+
+- `flutter_inappwebview_forge_web/test/load_data_srcdoc_test.dart` (4 tests)
+  fails before the fix, because the helper does not exist and the source
+  contract fails. It passes after the fix. All 14 Web package tests pass.
+- Browser run on 2026-12-07 with
+  `web_runtime_diagnostic_app.dart`, which gained a `loadData` group with 7
+  checks. The browser was Chromium 156 (Claude desktop browser pane), served
+  from `127.0.0.1` with a second origin for the cross-origin page.
+  - JS build: 24/24 pass.
+  - Wasm build (`main.dart.wasm` and `skwasm.wasm` loaded): 24/24 pass.
+  - The same app built against the previous element source: 18/24. All six
+    `loadData` checks that need the document failed, including
+    `onLoadStop`, which never fired. The isolated-sandbox check passed.
+- Checks covered:
+  - `onLoadStop` (`about:srcdoc`)
+  - `evaluateJavascript`
+  - `onConsoleMessage`
+  - `getUrl`
+  - `reload`, which drops page state and keeps the content
+  - `loadUrl` after `loadData`, which leaves no `srcdoc` attribute
+  - with `iframeSandbox: {Sandbox.ALLOW_SCRIPTS}`, `evaluateJavascript`
+    returns `null`
+
+Remaining gap: Firefox and Safari were not run. The same run in those
+browsers would confirm `srcdoc` origin and reload behavior there.
+
 ## 2026-12-07 Apple PR queue review and proxy override for new data stores (#2671)
 
 The "iOS/macOS crashes and APIs" PR queue was checked against the current

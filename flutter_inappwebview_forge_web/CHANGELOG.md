@@ -1,5 +1,13 @@
 ## Unreleased
 
+- `loadData` and `initialData` load HTML through the iframe `srcdoc`
+  instead of a `data:` URI ([#2792](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2792)). The opaque `data:` origin made
+  `evaluateJavascript` return `null` and silenced `onConsoleMessage`,
+  `onLoadStop`, `reload`, history calls and the JavaScript bridge. The
+  document now gets the origin the iframe sandbox allows: with the default (no
+  sandbox) it is same-origin with the app, so load untrusted HTML with an
+  `iframeSandbox` that leaves out `Sandbox.ALLOW_SAME_ORIGIN`. Other MIME types
+  still use a `data:` URL. `getUrl` and `getOriginalUrl` report `about:srcdoc`.
 - Fix every `InAppWebView` failing at creation in compiled Web builds (JS and
   Wasm) with `LateInitializationError`: the element method channel was a
   `late` field read before its first assignment. `HeadlessInAppWebView`
