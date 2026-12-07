@@ -338,6 +338,37 @@ flutter:
 Keep relative URLs inside the asset tree. For more complex local content, see
 the localhost and asset-loader APIs in the generated reference.
 
+## Show HTML inside a scrolling list
+
+Wrap the WebView in `InAppWebViewAutoHeight` to give it the height of its
+content. See [Size a WebView to its content](features.md#size-a-webview-to-its-content)
+for the limits.
+
+```dart
+SingleChildScrollView(
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Image.network(coverUrl),
+      InAppWebViewAutoHeight(
+        minHeight: 80,
+        onHeightChanged: (height) => debugPrint('content height $height'),
+        builder: (context, autoHeight) => InAppWebView(
+          initialData: InAppWebViewInitialData(
+            data: '<!doctype html><html><head>'
+                '<meta name="viewport" content="width=device-width">'
+                '</head><body>$articleHtml</body></html>',
+          ),
+          initialSettings: InAppWebViewSettings(disableVerticalScroll: true),
+          initialUserScripts: autoHeight.userScripts,
+          onWebViewCreated: autoHeight.onWebViewCreated,
+        ),
+      ),
+    ],
+  ),
+)
+```
+
 ## Show a recoverable page error
 
 Keep the WebView alive after a navigation error and render fallback UI in

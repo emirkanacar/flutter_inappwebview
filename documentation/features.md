@@ -9,6 +9,7 @@ common workflows are collected here.
 | Need | Entry point | Typical platforms |
 | --- | --- | --- |
 | Embed a page in a Flutter screen | `InAppWebView` | Android, iOS, macOS, Windows, Linux, Web |
+| Size a WebView to its content in a list | `InAppWebViewAutoHeight` | Android, iOS, macOS, Windows, Linux; Web (same-origin) |
 | Retain a WebView across route changes | `InAppWebViewKeepAlive` | Platform dependent |
 | Start a known page before navigation | `InAppWebViewPreloader` | Native WebView platforms |
 | Open a browser-style native window | `InAppBrowser` | Android, iOS, macOS, Windows |
@@ -428,6 +429,55 @@ if (await session.canStart()) {
 
 Never treat a callback URL as proof of authentication without validating the
 state, nonce, and authorization response with the identity provider.
+
+## Size a WebView to its content
+
+`InAppWebViewAutoHeight` gives an `InAppWebView` the height of its page, so
+HTML (an article body, an email, a rendered Markdown block) can sit inside a
+`ListView` or `Column` with no inner scrollbar. The page measures itself with
+a `ResizeObserver` and reports the height through the JavaScript bridge, so
+the view grows and shrinks as images load, fonts swap, or details open. It
+uses no native code and no `onContentSizeChanged` event.
+
+```dart
+ListView(
+  children: [
+    const Text('Article'),
+    InAppWebViewAutoHeight(
+      minHeight: 120,
+      builder: (context, autoHeight) => InAppWebView(
+        initialData: InAppWebViewInitialData(data: html),
+        initialUserScripts: autoHeight.userScripts,
+        onWebViewCreated: autoHeight.onWebViewCreated,
+      ),
+    ),
+    const Text('Comments'),
+  ],
+)
+```
+
+Both hooks are required: `userScripts` installs the measuring script and
+`onWebViewCreated` registers its handler. Add your own scripts next to it
+(`[...autoHeight.userScripts, myScript]`) and call
+`autoHeight.onWebViewCreated(controller)` from your own `onWebViewCreated`.
+A renamed bridge (`setJavaScriptBridgeName`) is passed to the page
+automatically.
+
+Limits:
+
+- Content sized from the viewport (`height: 100%` on `html` and `body`,
+  `100vh`, or a fixed-position layout) follows the WebView height and does
+  not shrink it. Size such pages by their content.
+- The height is clamped to `maxHeight` (10000 by default). Very tall platform
+  views are expensive to composite; show long documents in a full-screen
+  WebView instead.
+- Pages without a `width=device-width` viewport are laid out wider than the
+  view and scaled; the reported height is scaled to match.
+- Only the main frame is measured. On Web the page must be same-origin with
+  the app for the bridge to work.
+- The list does the scrolling. Where it is supported, set
+  `disableVerticalScroll: true` so the WebView does not also take vertical
+  drags.
 
 ## Debugging checklist
 

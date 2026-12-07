@@ -93,6 +93,7 @@ Details for each are in `known-issues.md`.
 
 | Record | Still required |
 | --- | --- |
+| Content-height WebView `InAppWebViewAutoHeight`, 2026-12-07 ([details](known-issues.md#2026-12-07-content-height-webview-inappwebviewautoheight)) | A run on every platform (Web same-origin) inside a `ListView`: grow and shrink, non-device-width viewport, renamed bridge, KeepAlive reattach, dispose during a report. |
 | Windows controller channel parity, 2026-12-07 ([details](known-issues.md#2026-12-07-windows-controller-channel-parity)) | Windows build of the new `zoomBy` and `isInFullscreen` handlers; WebView2 runs of `zoomBy`, `isInFullscreen`, `saveWebArchive`, `reloadFromOrigin`, `postUrl`, and `injectJavascriptFileFromUrl` callbacks. |
 | Content blockers fail closed, 2026-11-22 ([details](known-issues.md#2026-11-22-content-blockers-fail-closed-2928)): PR #2928 | Linux: swapping rule sets while loading keeps blocking; invalid rules stop the initial load and cancel navigations; disposing during a compile answers the navigation once. iOS (iOS 27 device) and macOS 27 passed on 2026-12-05. |
 | iOS popup content worlds and legacy async wrapper, 2026-11-22 ([details](known-issues.md#2026-11-22-upstream-hardening-prs-2914-2934-and-popup-content-worlds)): PR #2931, #2932 | None for iOS popups: page world, named-world and subframe fail-closed passed on the iOS 27 Simulator on 2026-12-06. macOS legacy wrapper with arguments passed on 2026-12-06, forced on macOS 27 ([details](known-issues.md#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)). |
