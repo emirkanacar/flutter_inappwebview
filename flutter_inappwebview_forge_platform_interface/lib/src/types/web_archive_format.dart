@@ -14,7 +14,11 @@ class WebArchiveFormat_ {
 
   ///MHT (MIME HTML) is a web Archive format that saves a web page's HTML code, images, CSS, and scripts into one document, allowing for offline viewing.
   @EnumSupportedPlatforms(
-    platforms: [EnumAndroidPlatform(), EnumLinuxPlatform()],
+    platforms: [
+      EnumAndroidPlatform(),
+      EnumLinuxPlatform(),
+      EnumWindowsPlatform(),
+    ],
   )
   static const MHT = WebArchiveFormat_._internal("mht");
 

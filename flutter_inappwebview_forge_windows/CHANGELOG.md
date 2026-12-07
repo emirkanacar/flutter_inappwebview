@@ -1,5 +1,15 @@
 ## Unreleased
 
+- Controller methods that sent calls the WebView2 side does not handle no
+  longer fail with `MissingPluginException`. `postUrl`, `getSelectedText`,
+  `canScrollVertically`, `canScrollHorizontally`,
+  `injectJavascriptFileFromUrl`, `reloadFromOrigin`, `clearCache`, and
+  `saveWebArchive` (MHTML, `.mht`) are implemented with JavaScript or the
+  DevTools Protocol; `zoomBy` and `isInFullscreen` get native handlers.
+  Apple-only methods (media playback and capture state,
+  `loadSimulatedRequest`, `createWebArchiveData`, `pauseTimers`,
+  `handlesURLScheme`, `clearAllCache`, `getDefaultUserAgent`, and others)
+  now throw `UnimplementedError`.
 - At application quit, close each WebView2 controller when its host window
   receives `WM_DESTROY`, while the parent window still exists, instead of in
   the plugin destructor afterwards (`ERROR_INVALID_STATE`, [#2884](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2884)).

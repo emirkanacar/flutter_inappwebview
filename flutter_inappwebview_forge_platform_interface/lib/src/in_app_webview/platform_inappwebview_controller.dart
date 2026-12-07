@@ -1124,6 +1124,7 @@ abstract class PlatformInAppWebViewController extends PlatformInterface
       LinuxPlatform(note: 'This method is implemented using JavaScript.'),
       MacOSPlatform(),
       WebPlatform(),
+      WindowsPlatform(note: 'This method is implemented using JavaScript.'),
     ],
   )
   Future<void> injectJavascriptFileFromUrl({
@@ -1509,7 +1510,15 @@ abstract class PlatformInAppWebViewController extends PlatformInterface
   ///
   ///{@macro flutter_inappwebview_forge_platform_interface.PlatformInAppWebViewController.clearCache.supported_platforms}
   @SupportedPlatforms(
-    platforms: [AndroidPlatform(), IOSPlatform(), MacOSPlatform()],
+    platforms: [
+      AndroidPlatform(),
+      IOSPlatform(),
+      MacOSPlatform(),
+      WindowsPlatform(
+        note:
+            'This method is implemented using the DevTools Protocol `Network.clearBrowserCache` method.',
+      ),
+    ],
   )
   @Deprecated("Use InAppWebViewController.clearAllCache instead")
   Future<void> clearCache() {
@@ -1797,6 +1806,10 @@ abstract class PlatformInAppWebViewController extends PlatformInterface
         apiUrl:
             'https://wpewebkit.org/reference/stable/wpe-webkit-2.0/method.WebView.set_zoom_level.html',
       ),
+      WindowsPlatform(
+        apiName: 'ICoreWebView2Controller.put_ZoomFactor',
+        note: 'The [animated] parameter is ignored.',
+      ),
     ],
   )
   Future<void> zoomBy({
@@ -1890,6 +1903,7 @@ abstract class PlatformInAppWebViewController extends PlatformInterface
       LinuxPlatform(note: 'This method is implemented using JavaScript.'),
       MacOSPlatform(note: 'This method is implemented using JavaScript.'),
       WebPlatform(note: 'This method is implemented using JavaScript.'),
+      WindowsPlatform(note: 'This method is implemented using JavaScript.'),
     ],
   )
   Future<String?> getSelectedText() {
@@ -2589,6 +2603,10 @@ abstract class PlatformInAppWebViewController extends PlatformInterface
         note:
             'If [autoname] is `false`, the [filePath] must ends with the [WebArchiveFormat.WEBARCHIVE] file extension.',
       ),
+      WindowsPlatform(
+        note:
+            'This method is implemented using the DevTools Protocol `Page.captureSnapshot` method. If [autoname] is `false`, the [filePath] must ends with the [WebArchiveFormat.MHT] file extension.',
+      ),
     ],
   )
   Future<String?> saveWebArchive({
@@ -2927,6 +2945,7 @@ abstract class PlatformInAppWebViewController extends PlatformInterface
       LinuxPlatform(note: 'This method is implemented using JavaScript.'),
       MacOSPlatform(note: 'This method is implemented using JavaScript.'),
       WebPlatform(),
+      WindowsPlatform(note: 'This method is implemented using JavaScript.'),
     ],
   )
   Future<bool> canScrollVertically() {
@@ -2947,6 +2966,7 @@ abstract class PlatformInAppWebViewController extends PlatformInterface
       LinuxPlatform(note: 'This method is implemented using JavaScript.'),
       MacOSPlatform(note: 'This method is implemented using JavaScript.'),
       WebPlatform(),
+      WindowsPlatform(note: 'This method is implemented using JavaScript.'),
     ],
   )
   Future<bool> canScrollHorizontally() {
@@ -3210,6 +3230,10 @@ abstract class PlatformInAppWebViewController extends PlatformInterface
         apiName: 'webkit_web_view_reload_bypass_cache',
         apiUrl:
             'https://wpewebkit.org/reference/stable/wpe-webkit-2.0/method.WebView.reload_bypass_cache.html',
+      ),
+      WindowsPlatform(
+        note:
+            'This method is implemented using the DevTools Protocol `Page.reload` method with `ignoreCache`, which bypasses the cache instead of revalidating it.',
       ),
     ],
   )
@@ -3703,6 +3727,7 @@ abstract class PlatformInAppWebViewController extends PlatformInterface
       IOSPlatform(),
       MacOSPlatform(),
       LinuxPlatform(),
+      WindowsPlatform(apiName: 'ICoreWebView2.get_ContainsFullScreenElement'),
     ],
   )
   Future<bool> isInFullscreen() {

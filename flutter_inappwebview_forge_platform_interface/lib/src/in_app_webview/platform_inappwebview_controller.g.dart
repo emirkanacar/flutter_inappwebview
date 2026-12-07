@@ -342,6 +342,8 @@ enum PlatformInAppWebViewControllerMethod {
   ///- macOS WKWebView:
   ///    - This method is implemented using JavaScript.
   ///- Web \<iframe\> but requires same origin
+  ///- Windows WebView2:
+  ///    - This method is implemented using JavaScript.
   ///
   ///Use the [PlatformInAppWebViewController.isMethodSupported] method to check if this method is supported at runtime.
   ///{@endtemplate}
@@ -359,6 +361,8 @@ enum PlatformInAppWebViewControllerMethod {
   ///- macOS WKWebView:
   ///    - This method is implemented using JavaScript.
   ///- Web \<iframe\> but requires same origin
+  ///- Windows WebView2:
+  ///    - This method is implemented using JavaScript.
   ///
   ///Use the [PlatformInAppWebViewController.isMethodSupported] method to check if this method is supported at runtime.
   ///{@endtemplate}
@@ -389,6 +393,8 @@ enum PlatformInAppWebViewControllerMethod {
   ///- Android WebView
   ///- iOS WKWebView
   ///- macOS WKWebView
+  ///- Windows WebView2:
+  ///    - This method is implemented using the DevTools Protocol `Network.clearBrowserCache` method.
   ///
   ///Use the [PlatformInAppWebViewController.isMethodSupported] method to check if this method is supported at runtime.
   ///{@endtemplate}
@@ -1075,6 +1081,8 @@ enum PlatformInAppWebViewControllerMethod {
   ///    - This method is implemented using JavaScript.
   ///- Web \<iframe\> but requires same origin:
   ///    - This method is implemented using JavaScript.
+  ///- Windows WebView2:
+  ///    - This method is implemented using JavaScript.
   ///
   ///Use the [PlatformInAppWebViewController.isMethodSupported] method to check if this method is supported at runtime.
   ///{@endtemplate}
@@ -1465,6 +1473,8 @@ enum PlatformInAppWebViewControllerMethod {
   ///    - This method is implemented using JavaScript.
   ///- macOS WKWebView
   ///- Web \<iframe\> but requires same origin
+  ///- Windows WebView2:
+  ///    - This method is implemented using JavaScript.
   ///
   ///**Parameters - Officially Supported Platforms/Implementations**:
   ///- [urlFile]: all platforms
@@ -1509,6 +1519,7 @@ enum PlatformInAppWebViewControllerMethod {
   ///- iOS WKWebView
   ///- macOS WKWebView
   ///- Linux WPE WebKit
+  ///- Windows WebView2 (Official API - ICoreWebView2.get_ContainsFullScreenElement)
   ///
   ///Use the [PlatformInAppWebViewController.isMethodSupported] method to check if this method is supported at runtime.
   ///{@endtemplate}
@@ -1930,6 +1941,8 @@ enum PlatformInAppWebViewControllerMethod {
   ///- iOS WKWebView ([Official API - WKWebView.reloadFromOrigin](https://developer.apple.com/documentation/webkit/wkwebview/1414956-reloadfromorigin))
   ///- macOS WKWebView ([Official API - WKWebView.reloadFromOrigin](https://developer.apple.com/documentation/webkit/wkwebview/1414956-reloadfromorigin))
   ///- Linux WPE WebKit ([Official API - webkit_web_view_reload_bypass_cache](https://wpewebkit.org/reference/stable/wpe-webkit-2.0/method.WebView.reload_bypass_cache.html))
+  ///- Windows WebView2:
+  ///    - This method is implemented using the DevTools Protocol `Page.reload` method with `ignoreCache`, which bypasses the cache instead of revalidating it.
   ///
   ///Use the [PlatformInAppWebViewController.isMethodSupported] method to check if this method is supported at runtime.
   ///{@endtemplate}
@@ -2256,6 +2269,8 @@ enum PlatformInAppWebViewControllerMethod {
   ///    - If [autoname] is `false`, the [filePath] must ends with the [WebArchiveFormat.MHT] file extension.
   ///- macOS WKWebView 11.0+:
   ///    - If [autoname] is `false`, the [filePath] must ends with the [WebArchiveFormat.WEBARCHIVE] file extension.
+  ///- Windows WebView2:
+  ///    - This method is implemented using the DevTools Protocol `Page.captureSnapshot` method. If [autoname] is `false`, the [filePath] must ends with the [WebArchiveFormat.MHT] file extension.
   ///
   ///**Parameters - Officially Supported Platforms/Implementations**:
   ///- [filePath]: all platforms
@@ -2683,6 +2698,8 @@ enum PlatformInAppWebViewControllerMethod {
   ///- Android WebView 21+ ([Official API - WebView.zoomBy](https://developer.android.com/reference/android/webkit/WebView#zoomBy(float)))
   ///- iOS WKWebView ([Official API - UIScrollView.setZoomScale](https://developer.apple.com/documentation/uikit/uiscrollview/1619412-setzoomscale))
   ///- Linux WPE WebKit ([Official API - webkit_web_view_set_zoom_level](https://wpewebkit.org/reference/stable/wpe-webkit-2.0/method.WebView.set_zoom_level.html))
+  ///- Windows WebView2 (Official API - ICoreWebView2Controller.put_ZoomFactor):
+  ///    - The [animated] parameter is ignored.
   ///
   ///**Parameters - Officially Supported Platforms/Implementations**:
   ///- [zoomFactor]: all platforms
@@ -2825,6 +2842,7 @@ extension _PlatformInAppWebViewControllerMethodSupported
                     TargetPlatform.iOS,
                     TargetPlatform.linux,
                     TargetPlatform.macOS,
+                    TargetPlatform.windows,
                   ].contains(platform ?? defaultTargetPlatform);
       case PlatformInAppWebViewControllerMethod.canScrollVertically:
         return kIsWeb && platform == null
@@ -2835,6 +2853,7 @@ extension _PlatformInAppWebViewControllerMethodSupported
                     TargetPlatform.iOS,
                     TargetPlatform.linux,
                     TargetPlatform.macOS,
+                    TargetPlatform.windows,
                   ].contains(platform ?? defaultTargetPlatform);
       case PlatformInAppWebViewControllerMethod.clearAllCache:
         return ((kIsWeb && platform != null) || !kIsWeb) &&
@@ -2850,6 +2869,7 @@ extension _PlatformInAppWebViewControllerMethodSupported
               TargetPlatform.android,
               TargetPlatform.iOS,
               TargetPlatform.macOS,
+              TargetPlatform.windows,
             ].contains(platform ?? defaultTargetPlatform);
       case PlatformInAppWebViewControllerMethod.clearClientCertPreferences:
         return ((kIsWeb && platform != null) || !kIsWeb) &&
@@ -3202,6 +3222,7 @@ extension _PlatformInAppWebViewControllerMethodSupported
                     TargetPlatform.iOS,
                     TargetPlatform.linux,
                     TargetPlatform.macOS,
+                    TargetPlatform.windows,
                   ].contains(platform ?? defaultTargetPlatform);
       case PlatformInAppWebViewControllerMethod.getSettings:
         return kIsWeb && platform == null
@@ -3422,6 +3443,7 @@ extension _PlatformInAppWebViewControllerMethodSupported
                     TargetPlatform.iOS,
                     TargetPlatform.linux,
                     TargetPlatform.macOS,
+                    TargetPlatform.windows,
                   ].contains(platform ?? defaultTargetPlatform);
       case PlatformInAppWebViewControllerMethod.isAudioMuted:
         return ((kIsWeb && platform != null) || !kIsWeb) &&
@@ -3443,6 +3465,7 @@ extension _PlatformInAppWebViewControllerMethodSupported
               TargetPlatform.iOS,
               TargetPlatform.macOS,
               TargetPlatform.linux,
+              TargetPlatform.windows,
             ].contains(platform ?? defaultTargetPlatform);
       case PlatformInAppWebViewControllerMethod.isInterfaceSupported:
         return ((kIsWeb && platform != null) || !kIsWeb) &&
@@ -3621,6 +3644,7 @@ extension _PlatformInAppWebViewControllerMethodSupported
               TargetPlatform.iOS,
               TargetPlatform.macOS,
               TargetPlatform.linux,
+              TargetPlatform.windows,
             ].contains(platform ?? defaultTargetPlatform);
       case PlatformInAppWebViewControllerMethod.removeAllUserScripts:
         return kIsWeb && platform == null
@@ -3768,6 +3792,7 @@ extension _PlatformInAppWebViewControllerMethodSupported
               TargetPlatform.iOS,
               TargetPlatform.linux,
               TargetPlatform.macOS,
+              TargetPlatform.windows,
             ].contains(platform ?? defaultTargetPlatform);
       case PlatformInAppWebViewControllerMethod.scrollBy:
         return kIsWeb && platform == null
@@ -3942,6 +3967,7 @@ extension _PlatformInAppWebViewControllerMethodSupported
               TargetPlatform.android,
               TargetPlatform.iOS,
               TargetPlatform.linux,
+              TargetPlatform.windows,
             ].contains(platform ?? defaultTargetPlatform);
       case PlatformInAppWebViewControllerMethod.zoomIn:
         return ((kIsWeb && platform != null) || !kIsWeb) &&

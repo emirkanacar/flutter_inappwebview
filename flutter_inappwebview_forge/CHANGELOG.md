@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Windows: `postUrl`, `zoomBy`, `isInFullscreen`, `saveWebArchive` (MHTML), `reloadFromOrigin`, `getSelectedText`, and other controller methods work instead of throwing `MissingPluginException`; Apple-only methods throw `UnimplementedError`.
 - macOS: a pending `callAsyncJavaScript` completes with `WebView navigation started` when a navigation begins, as on iOS, instead of a raw WebKit error.
 - Web: `InAppWebView` and `HeadlessInAppWebView` no longer fail with `LateInitializationError` in compiled JS and Wasm builds; headless WebViews load in Wasm builds and apply `initialUserScripts`.
 - iOS: `isLockdownModeEnabled: false` no longer freezes the app on iOS 27; `setSettings` now applies `obscuredContentInsets` (also on macOS); JavaScript panels show over a full-screen modal.

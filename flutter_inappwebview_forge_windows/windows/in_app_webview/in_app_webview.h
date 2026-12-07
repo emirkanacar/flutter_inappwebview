@@ -224,6 +224,8 @@ namespace flutter_inappwebview_plugin
     void clearSslPreferences(const std::function<void()> completionHandler) const;
     bool isInterfaceSupported(const std::string& interfaceName) const;
     double getZoomScale() const;
+    void zoomBy(const double& zoomFactor) const;
+    bool isInFullscreen() const;
     int64_t getProgress() const;
     void scrollTo(const int64_t& x, const int64_t& y, const bool& animated) const;
     void scrollBy(const int64_t& x, const int64_t& y, const bool& animated) const;
