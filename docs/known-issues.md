@@ -15,6 +15,42 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-07 Content-height WebView (`InAppWebViewAutoHeight`)
+
+Feature (Forge-local, root package only): HTML inside a `ListView` or
+`Column` needs a WebView as tall as its content. `onContentSizeChanged` is
+reported only on iOS and Linux, so there was no cross-platform way to do it.
+
+Implementation: `InAppWebViewAutoHeight` wraps the application's
+`InAppWebView` in a `SizedBox` driven by a `ValueNotifier`, so the WebView is
+built once and never recreated on a height change. Its controller supplies a
+document-end, main-frame user script and registers the
+`__flutter_inappwebview_forge_auto_height__` handler in `onWebViewCreated`.
+The script measures the larger of the `html` box, the `body` box plus its
+bottom margin, and `body.scrollHeight`; it avoids
+`documentElement.scrollHeight`, which is at least the viewport height and
+would stop the view from shrinking. It reports on `ResizeObserver`
+(fallback `MutationObserver`), `load`, `resize`, and
+`flutterInAppWebViewPlatformReady`, throttled to one report per 16 ms and
+only for changes of 1 CSS px or more. Dart scales by layout width over
+`window.innerWidth` for pages laid out wider than the view, clamps to
+`minHeight`/`maxHeight`, and ignores malformed reports. A renamed bridge is
+passed to the page with a document-start script plus an immediate
+`evaluateJavascript`. Dispose removes the handler; errors from a disposed
+WebView are ignored.
+
+Evidence: `flutter_inappwebview_forge/test/in_app_webview_auto_height_test.dart`
+(9 tests: min/max clamp, viewport scaling, malformed reports, single build of
+the WebView, handler registration and removal, renamed bridge script,
+measuring script content). Root package tests pass; analyze reports no issues
+for the changed files.
+
+Remaining gap: no WebView has run the script yet. Needs a run on Android,
+iOS, macOS, Windows, Linux, and Web (same-origin) in a `ListView`: grow on
+image load, shrink after content is removed, a page without a device-width
+viewport, a renamed bridge, KeepAlive reattach (whether `onWebViewCreated`
+fires again), and dispose while a report is in flight.
+
 ## 2026-12-07 Windows controller channel parity
 
 Windows (Forge-local, found by source review): 30 overrides in

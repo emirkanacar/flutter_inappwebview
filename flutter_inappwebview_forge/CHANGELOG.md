@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Add `InAppWebViewAutoHeight`: sizes an `InAppWebView` to its page content (measured in the page with a `ResizeObserver`) so HTML can sit in a `ListView` or `Column`; no native code.
 - Windows: `postUrl`, `zoomBy`, `isInFullscreen`, `saveWebArchive` (MHTML), `reloadFromOrigin`, `getSelectedText`, and other controller methods work instead of throwing `MissingPluginException`; Apple-only methods throw `UnimplementedError`.
 - macOS: a pending `callAsyncJavaScript` completes with `WebView navigation started` when a navigation begins, as on iOS, instead of a raw WebKit error.
 - Web: `InAppWebView` and `HeadlessInAppWebView` no longer fail with `LateInitializationError` in compiled JS and Wasm builds; headless WebViews load in Wasm builds and apply `initialUserScripts`.
