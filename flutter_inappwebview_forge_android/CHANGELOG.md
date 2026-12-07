@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Controller calls made after the native WebView is torn down (a timer or
+  callback during dispose or app shutdown) return their default value instead
+  of throwing `MissingPluginException`; native `PlatformException`s are
+  unchanged ([#2590](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2590)).
 - `takeScreenshot` with `usePixelCopy` in texture composition copies from
   Flutter's render surface instead of the window, which returned an all-black
   image. Only the copy captures playing `<video>` frames ([#2732](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2732)).
