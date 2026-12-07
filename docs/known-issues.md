@@ -15,6 +15,49 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-07 JavaScript error reporting (`JavaScriptErrorObserver`)
+
+Feature (Forge-local, root package only): applications had no structured way
+to see uncaught page errors. `onConsoleMessage` gets console text only, with
+no type, location, or stack, and unhandled promise rejections were not
+reported at all.
+
+Implementation: `JavaScriptErrorObserver` supplies a document-start,
+main-frame user script and registers the
+`__flutter_inappwebview_forge_js_error__` handler in `onWebViewCreated`. The
+script listens to `window` `error` (only `ErrorEvent`, so failed resource
+loads are skipped) and `unhandledrejection`, and reports `kind`, `message`,
+`name`, `stack`, `source`, `line`, `column`, and the page URL. Non-`Error`
+rejection reasons are described with `JSON.stringify` or `String`. Messages
+are cut at 4,000 characters and stacks at 16,000; at most `maxErrorsPerPage`
+reports are sent per document and the rest are counted (`droppedCount()`).
+Reports are queued until `flutterInAppWebViewPlatformReady` (or the bridge's
+`_platformReady` flag), so errors in the page's first scripts are delivered;
+a renamed bridge is passed to the page as for `PageSettledObserver`.
+`JavaScriptPageError.fromMap` rejects reports without a known kind or a
+string message and drops malformed optional fields; `dispose` is idempotent.
+
+Evidence: `flutter_inappwebview_forge/test/javascript_error_observer_test.dart`
+(7 tests: report parsing, rejection without details, malformed input,
+handler registration and removal, `droppedCount`, renamed bridge, script
+limit and hooks). Analyze reports no issues for the changed files.
+
+Browser run, 2026-12-07 (Chromium, built-in browser pane, a localhost page
+with the generated script, a stub bridge that becomes ready at 500 ms, and a
+limit of 5): a `ReferenceError` thrown by an inline script before the bridge
+was ready was held and sent at 511 ms with its line, column, and stack; a
+`TypeError` from a timer, a rejection with a plain object (`{"code":42}`), a
+`RangeError` rejection (name and stack kept), and an empty rejection
+(`undefined`) were each reported once; a broken `<img>` and a handled
+rejection were not reported; four further errors past the limit were
+dropped and `dropped()` returned 4. This exercises the script in a real
+engine, not a WebView or the plugin bridge.
+
+Remaining gap: no WebView run yet. Needs Android, iOS, macOS, Windows,
+Linux, and Web (same-origin) with the real bridge: an early error held until
+platform-ready, an unhandled rejection (WebKit and WebView2 included), a
+cross-origin `Script error.`, and a renamed bridge.
+
 ## 2026-12-07 Page settled event (`PageSettledObserver`)
 
 Feature (Forge-local, root package only): `onLoadStop` fires at document load,

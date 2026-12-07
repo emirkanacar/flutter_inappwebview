@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Add `JavaScriptErrorObserver`: reports uncaught JavaScript errors and unhandled promise rejections with message, type, location, and stack trace, including errors raised before the bridge is ready. No native code.
 - Add `PageSettledObserver`: reports when a page or single-page-app route has stopped loading and changing (no `fetch`/XHR in flight, DOM idle), later than `onLoadStop`; `waitForSettled()` awaits it. No native code.
 - Add `InAppWebViewAutoHeight`: sizes an `InAppWebView` to its page content (measured in the page with a `ResizeObserver`) so HTML can sit in a `ListView` or `Column`; no native code.
 - Windows: `postUrl`, `zoomBy`, `isInFullscreen`, `saveWebArchive` (MHTML), `reloadFromOrigin`, `getSelectedText`, and other controller methods work instead of throwing `MissingPluginException`; Apple-only methods throw `UnimplementedError`.
