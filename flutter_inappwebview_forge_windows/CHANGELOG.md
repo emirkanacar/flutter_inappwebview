@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Build the plugin with `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR` ([#2575](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2575),
+  [#2840](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2840)). With the MSVC 17.10 or later STL, a process that loads an older
+  `MSVCP140.dll` crashed in `MSVCP140.dll` on the plugin's first mutex lock,
+  while a WebView was created.
 - `onProcessFailed` reports every frame of the failed process in
   `frameInfos`. The frame iterator advanced twice per loop, so the first
   frame and every second frame after it were missing.

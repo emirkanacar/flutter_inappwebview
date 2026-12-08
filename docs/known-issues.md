@@ -15,6 +15,52 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-08 Cross-platform and toolchain PR queue review (#2575)
+
+The "Cross-platform stability" and "Toolchain and migration" PR queues were
+checked against the current Forge source.
+
+- [#2817](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2817) (Android Java deprecation warnings, batch 1): already covered.
+  The Kotlin package uses `Looper.getMainLooper()` for the shared handler,
+  and Android 1.0.58 removed the `CookieSyncManager` branches
+  ([#2641 and #2685](#2641-and-2685--android-javawebview-deprecation-warning-backlog)).
+- [#2722](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2722) (Android Payment Request): already in Forge as
+  `paymentRequestEnabled` ([#2660](#2660---android-payment-request--google-pay)).
+- [#2756](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2756) (Android custom file chooser, [#2146](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2146)): already in Forge.
+  `onShowFileChooser` lets the app return its own file list, and
+  `InAppWebViewChromeClient` falls back to the picker intent when the app
+  does not handle the request. The rest of that PR's diff is an unrelated
+  upstream merge.
+- [#2574](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2574) (Xcode 16 `evaluateJavaScript` override): already in Forge.
+  The iOS and macOS `InAppWebView` override uses the
+  `@MainActor @Sendable` completion handler under a compiler guard.
+- [#2575](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2575) (Windows `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR`): ported, see
+  below.
+
+Root cause: the MSVC 17.10 STL made the `std::mutex` constructor
+`constexpr`. A binary built with that toolset that runs against an older
+`MSVCP140.dll` crashes with an access violation in `MSVCP140.dll` on its
+first mutex lock. The older DLL can be an app-local copy from another
+component or a stale VC++ redistributable, so the crash happens on some
+machines and not on others. The Windows plugin locks
+`InAppWebViewManager::shared_resources_mutex_` and the controller mutex
+while a WebView is created. This matches the creation crash reported in
+[#2840](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2840) ([record](#2840-and-2733--windows-native-lifetime-crashes)).
+
+Fix (Windows 1.0.17 Unreleased): the plugin target is built with
+`_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR`, the workaround Microsoft documents
+for this STL change. The mutex constructor is no longer `constexpr`, so the
+static `shared_resources_mutex_` is initialized when the DLL loads instead of
+at compile time. No mutex in the plugin needs constant initialization.
+
+Evidence: `flutter_inappwebview_forge_windows/test/msvc_mutex_abi_source_test.dart`
+fails before the fix and passes after it. All 38 Windows package tests pass
+on macOS.
+
+Remaining gap: no Windows build or run. Build the Windows example with MSVC
+17.10 or later, then run it on a machine with an older `MSVCP140.dll` to
+confirm the #2840 creation crash is gone.
+
 ## 2026-12-07 Web/JS PR queue review and Web `loadData` origin (#2792)
 
 The "Web and JavaScript bridge" PR queue was checked against the current
@@ -2880,7 +2926,9 @@ Issue [#2840](https://github.com/pichillilorenzo/flutter_inappwebview/issues/284
 
 The Forge Windows implementation now keeps shared WinRT/Composition pointers out of static RAII destruction, tracks the last live manager, detaches shared resources before DLL teardown, and shuts down the dispatcher queue without releasing process-lifetime objects during unload. The Dart custom platform view also checks `mounted` after async initialization and `RenderBox.attached` after awaits before reporting size or position.
 
-**Remaining validation:** reproduce #2840 with the reported WebView2/VC runtime matrix and run create/destroy/recreate/exit tests on Windows.
+On 2026-12-08 the Windows plugin was also built with `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR` (upstream PR #2575). The MSVC 17.10 STL's `constexpr` mutex constructor crashes in an older `MSVCP140.dll` on the first lock, which matches the per-machine creation crash ([details](#2026-12-08-cross-platform-and-toolchain-pr-queue-review-2575)).
+
+**Remaining validation:** reproduce #2840 with the reported WebView2/VC runtime matrix, including a machine with an older `MSVCP140.dll`, and run create/destroy/recreate/exit tests on Windows.
 
 ### #2580, #2718, and #2555 — Android blocking callback and lifecycle failures
 
