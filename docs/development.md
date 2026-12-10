@@ -171,6 +171,29 @@ Test both the recommended WPE platform backend and the legacy fallback where the
 
 Build and run the Windows example with the supported Visual Studio and WebView2 runtime. Test WebView creation, minimize/restore, asset loading through the virtual origin, permissions, and process exit. Native C++ lifetime changes require Windows validation; Dart tests alone cannot prove COM safety.
 
+The opt-in diagnostics cover the Windows records in the runtime register.
+They are skipped unless `RUN_WINDOWS_DIAGNOSTICS=true` is defined. From the
+repository root on Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tool\run_windows_diagnostics.ps1
+# options: -Cycles 20 -QuitRuns 5 -SkipBuild -Only lifecycle,app-quit
+```
+
+The script records the Windows, WebView2, Visual Studio/MSVC, `MSVCP140.dll`
+and Flutter versions. It builds the example in debug and release mode, runs
+every `integration_test/windows_*_diagnostic_test.dart`, and runs
+`windows_app_quit_diagnostic_app.dart` in release mode to check the exit code
+at application quit. It also collects Application Error events. The output
+goes to `build\windows_diagnostics\<timestamp>\summary.txt`.
+
+| File | Records |
+| --- | --- |
+| `windows_lifecycle_diagnostic_test.dart` | #2840, #2733, #2575, #2752, #2814, #2778, #2736 |
+| `windows_minimize_overlay_diagnostic_test.dart` | #2789 |
+| `windows_runtime_records_diagnostic_test.dart` | #2872, #2725, #2812, #2875, #2760, Unreleased controller methods |
+| `windows_app_quit_diagnostic_app.dart` (via the script) | #2884, #2957 |
+
 ### Web
 
 Run the Web package tests and browser integration tests with both same-origin and cross-origin pages. Browser privacy behavior must be documented rather than worked around by returning stale iframe URLs.

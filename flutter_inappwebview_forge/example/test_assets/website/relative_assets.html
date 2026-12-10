@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Relative assets</title>
+  <!-- Relative, nested references (#2872): each must resolve against the
+       page's own URL, not a file: origin that blocks subresources. -->
+  <link rel="stylesheet" href="../css/blue-body.css">
+  <script src="../js/jquery-3.3.1.min.js"></script>
+</head>
+<body>
+  <img id="logo" src="../images/flutter-logo.png" alt="logo">
+  <script>
+    window.relativeAssets = new Promise(function (resolve) {
+      function check() {
+        var img = document.getElementById('logo');
+        fetch('../css/blue-body.css')
+          .then(function (r) { return r.text().then(function (t) {
+            return r.status + ':' + (t.indexOf('background-color') >= 0);
+          }); })
+          .catch(function (e) { return 'error:' + e; })
+          .then(function (fetched) {
+            resolve({
+              origin: location.origin,
+              href: location.href,
+              background: getComputedStyle(document.body).backgroundColor,
+              jquery: typeof window.jQuery === 'function' ? jQuery.fn.jquery : null,
+              imageWidth: img.complete ? img.naturalWidth : -1,
+              fetched: fetched
+            });
+          });
+      }
+      if (document.readyState === 'complete') check();
+      else window.addEventListener('load', check);
+    });
+  </script>
+</body>
+</html>
