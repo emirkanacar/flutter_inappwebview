@@ -180,6 +180,14 @@ powershell -ExecutionPolicy Bypass -File tool\run_windows_diagnostics.ps1
 # options: -Cycles 20 -QuitRuns 5 -SkipBuild -Only lifecycle,app-quit
 ```
 
+Prerequisites found on the first run: Developer Mode (Flutter needs symlinks
+for plugins), the NuGet CLI on `PATH` (`winget install Microsoft.NuGet`; the
+plugin's CMake downloads WIL, CppWinRT, WebView2 and nlohmann.json with it),
+and Smart App Control off, or it blocks the freshly built debug
+`example.exe`. Without `LongPathsEnabled`, a deep checkout exceeds
+`MAX_PATH` in MSBuild intermediate paths; run from a short path, for
+example `subst W: <repo>` and `W:\tool\run_windows_diagnostics.ps1`.
+
 The script records the Windows, WebView2, Visual Studio/MSVC, `MSVCP140.dll`
 and Flutter versions. It builds the example in debug and release mode, runs
 every `integration_test/windows_*_diagnostic_test.dart`, and runs

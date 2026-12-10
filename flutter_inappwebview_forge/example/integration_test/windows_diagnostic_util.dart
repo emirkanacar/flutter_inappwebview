@@ -88,6 +88,28 @@ final class _Win32 {
           Int32 Function(IntPtr, IntPtr, Int32, Int32, Int32, Int32, Uint32),
           int Function(int, int, int, int, int, int, int)
         >('SetWindowPos');
+    clientToScreen = user32
+        .lookupFunction<
+          Int32 Function(IntPtr, Pointer<Int32>),
+          int Function(int, Pointer<Int32>)
+        >('ClientToScreen');
+    // POINT is 8 bytes, passed by value in one register on x64.
+    windowFromPoint = user32
+        .lookupFunction<IntPtr Function(Int64), int Function(int)>(
+          'WindowFromPoint',
+        );
+    initializeTouchInjection = user32
+        .lookupFunction<Int32 Function(Uint32, Uint32), int Function(int, int)>(
+          'InitializeTouchInjection',
+        );
+    injectTouchInput = user32
+        .lookupFunction<
+          Int32 Function(Uint32, Pointer<Uint8>),
+          int Function(int, Pointer<Uint8>)
+        >('InjectTouchInput');
+    getLastError = kernel32.lookupFunction<Uint32 Function(), int Function()>(
+      'GetLastError',
+    );
     getCurrentProcessId = kernel32
         .lookupFunction<Uint32 Function(), int Function()>(
           'GetCurrentProcessId',
@@ -121,6 +143,11 @@ final class _Win32 {
   late final int Function(int) isIconic;
   late final int Function(int, int, int, int) postMessage;
   late final int Function(int, int, int, int, int, int, int) setWindowPos;
+  late final int Function(int, Pointer<Int32>) clientToScreen;
+  late final int Function(int) windowFromPoint;
+  late final int Function(int, int) initializeTouchInjection;
+  late final int Function(int, Pointer<Uint8>) injectTouchInput;
+  late final int Function() getLastError;
   late final int Function() getCurrentProcessId;
   late final int Function() getProcessHeap;
   late final Pointer<Void> Function(int, int, int) heapAlloc;
@@ -224,13 +251,21 @@ List<Win32Window> childWindows(int parent) {
   ];
 }
 
-/// Plugin host windows of [className] under the runner window.
-List<Win32Window> pluginChildWindows(String className) {
+/// Plugin host windows of [className] in this process.
+///
+/// The inline host is created by `CreateWindowEx` without `WS_CHILD`, with
+/// the Flutter view as its owner, so it is a top-level owned window that
+/// `EnumChildWindows` on the runner does not list. Search both the top-level
+/// windows of the process and the runner's descendants.
+List<Win32Window> pluginHostWindows(String className) {
   final runner = flutterRunnerWindow();
-  if (runner == null) return const [];
-  return childWindows(
-    runner.hwnd,
-  ).where((window) => window.className == className).toList();
+  final byHwnd = <int, Win32Window>{
+    for (final window in processWindowsOfClass(className)) window.hwnd: window,
+    if (runner != null)
+      for (final window in childWindows(runner.hwnd))
+        if (window.className == className) window.hwnd: window,
+  };
+  return byHwnd.values.toList();
 }
 
 /// Top-level windows of this process with [className].
@@ -238,6 +273,111 @@ List<Win32Window> processWindowsOfClass(String className) =>
     processTopLevelWindows()
         .where((window) => window.className == className)
         .toList();
+
+/// Screen position (physical pixels) of the top-left of [hwnd]'s client area.
+({int x, int y}) clientOrigin(int hwnd) {
+  final w = _Win32.instance;
+  final point = w.alloc<Int32>(8);
+  try {
+    if (w.clientToScreen(hwnd, point) == 0) {
+      throw StateError('ClientToScreen failed');
+    }
+    return (x: point[0], y: point[1]);
+  } finally {
+    w.free(point);
+  }
+}
+
+/// The window that would receive a mouse click at the screen point
+/// ([x], [y]) in physical pixels, as `WindowFromPoint` resolves it (hidden,
+/// disabled and minimized windows are skipped), and whether it belongs to
+/// this process.
+({int hwnd, bool ownProcess}) windowAtPoint(int x, int y) {
+  final w = _Win32.instance;
+  final hwnd = w.windowFromPoint((x & 0xffffffff) | (y << 32));
+  if (hwnd == 0) return (hwnd: 0, ownProcess: false);
+  final pidOut = w.alloc<Uint32>(4);
+  try {
+    final ownProcess =
+        w.getWindowThreadProcessId(hwnd, pidOut) != 0 &&
+        pidOut.value == w.getCurrentProcessId();
+    return (hwnd: hwnd, ownProcess: ownProcess);
+  } finally {
+    w.free(pidOut);
+  }
+}
+
+/// Phases of an injected touch contact.
+enum TouchPhase { down, move, up }
+
+const _pointerFlagInRange = 0x2;
+const _pointerFlagInContact = 0x4;
+const _pointerFlagDown = 0x10000;
+const _pointerFlagUpdate = 0x20000;
+const _pointerFlagUp = 0x40000;
+var _touchInjectionReady = false;
+
+/// Sends one real Windows touch event (`InjectTouchInput`) at the screen
+/// point ([x], [y]) in physical pixels. The OS delivers it to the window
+/// under the point as `WM_POINTER` input, the same path as a touch screen.
+/// Throws with the Win32 error if the injection is refused.
+void injectTouch(TouchPhase phase, int x, int y) {
+  final w = _Win32.instance;
+  if (!_touchInjectionReady) {
+    // One contact, TOUCH_FEEDBACK_NONE.
+    if (w.initializeTouchInjection(1, 0x3) == 0) {
+      throw StateError('InitializeTouchInjection failed: ${w.getLastError()}');
+    }
+    _touchInjectionReady = true;
+  }
+  // POINTER_TOUCH_INFO on x64: POINTER_INFO (96 bytes), touchFlags,
+  // touchMask, rcContact, rcContactRaw, orientation, pressure: 144 bytes.
+  final info = w.alloc<Uint8>(144);
+  try {
+    final data = info.cast<Uint32>();
+    data[0] = 2; // pointerType = PT_TOUCH
+    data[1] = 0; // pointerId
+    data[3] = switch (phase) {
+      TouchPhase.down =>
+        _pointerFlagDown | _pointerFlagInRange | _pointerFlagInContact,
+      TouchPhase.move =>
+        _pointerFlagUpdate | _pointerFlagInRange | _pointerFlagInContact,
+      TouchPhase.up => _pointerFlagUp,
+    };
+    final location = (info + 32).cast<Int32>(); // ptPixelLocation
+    location[0] = x;
+    location[1] = y;
+    if (w.injectTouchInput(1, info) == 0) {
+      throw StateError('InjectTouchInput($phase) failed: ${w.getLastError()}');
+    }
+  } finally {
+    w.free(info);
+  }
+}
+
+/// Kills the WebView2 renderer processes of this app: `msedgewebview2.exe`
+/// with `--type=renderer` whose parent is a WebView2 browser process started
+/// by this process. Returns the killed process IDs.
+Future<List<int>> killWebViewRenderers() async {
+  if (!Platform.isWindows) return const [];
+  final script =
+      '\$all = Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'"; '
+      '\$browsers = @(\$all | Where-Object { \$_.ParentProcessId -eq $pid } | '
+      'ForEach-Object { \$_.ProcessId }); '
+      '\$all | Where-Object { \$browsers -contains \$_.ParentProcessId -and '
+      '\$_.CommandLine -like "*--type=renderer*" } | ForEach-Object { '
+      'Stop-Process -Id \$_.ProcessId -Force; \$_.ProcessId }';
+  final result = await Process.run('powershell', [
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    script,
+  ]);
+  return [
+    for (final line in (result.stdout as String).split('\n'))
+      if (int.tryParse(line.trim()) case final id?) id,
+  ];
+}
 
 bool isMinimized(int hwnd) =>
     Platform.isWindows && _Win32.instance.isIconic(hwnd) != 0;

@@ -30,6 +30,15 @@ namespace flutter_inappwebview_plugin
 
     bool Start();
     void Stop();
+    // Stops capturing and releases the Windows.Graphics.Capture objects.
+    // Call it on the platform thread before the bridge is handed to the
+    // asynchronous texture unregistration, which destroys it on the raster
+    // thread. Those objects belong to the platform thread's apartment:
+    // releasing them on the raster thread makes a cross-apartment call into
+    // the platform thread, which deadlocks while that thread waits for the
+    // engine to shut down at application quit (#2884). Idempotent; Start()
+    // fails afterwards.
+    void ReleaseCapture();
 
     void SetOnFrameAvailable(FrameAvailableCallback callback)
     {

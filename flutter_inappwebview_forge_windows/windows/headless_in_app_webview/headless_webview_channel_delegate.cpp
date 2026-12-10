@@ -40,6 +40,21 @@ namespace flutter_inappwebview_plugin
       }
       result->Success();
     }
+    // #2778: setSize/getSize were answered with NotImplemented, so the Dart
+    // HeadlessInAppWebView.setSize/getSize threw MissingPluginException.
+    else if (string_equals(methodName, "setSize")) {
+      auto arguments = std::get_if<flutter::EncodableMap>(method_call.arguments());
+      auto sizeMap = arguments
+        ? get_optional_fl_map_value<flutter::EncodableMap>(*arguments, "size")
+        : std::nullopt;
+      if (sizeMap.has_value()) {
+        webView->setSize(std::make_shared<Size2D>(sizeMap.value()));
+      }
+      result->Success();
+    }
+    else if (string_equals(methodName, "getSize")) {
+      result->Success(webView->getSize()->toEncodableMap());
+    }
     else {
       result->NotImplemented();
     }

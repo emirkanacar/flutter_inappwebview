@@ -1,5 +1,29 @@
 ## Unreleased
 
+- `onProcessFailed` and `onAcceleratorKeyPressed` now fire on Windows for
+  `InAppWebView` and `HeadlessInAppWebView`
+  ([#2778](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2778)).
+  The native side sent both events, but the Windows creation params dropped
+  the callbacks. A renderer exit is reported through `onProcessFailed`
+  (`RENDER_PROCESS_EXITED`) and `onWebContentProcessDidTerminate`.
+- The application process exits after its window is closed with inline
+  WebViews mounted ([#2884](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2884)). The texture bridge's
+  capture objects were released on the raster thread during engine
+  shutdown, which waited on the blocked platform thread; they are now
+  released on the platform thread.
+- After a minimize and restore, an inline WebView's host window returns to
+  the state it had before (hidden for the visually hosted WebView) instead of
+  being shown as a top-level window ([#2789](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2789)).
+- A pending `evaluateJavascript` or `callAsyncJavaScript` completes when the
+  WebView is disposed or its host window is destroyed (`null`, or the error
+  `The WebView was disposed before the call completed.`) instead of never
+  completing; WebView2 does not answer it after the controller closes.
+- `HeadlessInAppWebView.setSize` and `getSize` work instead of throwing
+  `MissingPluginException` ([#2778](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2778)).
+- `onPermissionRequest` is called for every permission request. The answer
+  applies to that request only and is no longer saved in the WebView2
+  profile, which stopped later requests for the same origin from reaching
+  the app ([#2875](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2875)).
 - Build the plugin with `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR` ([#2575](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2575),
   [#2840](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2840)). With the MSVC 17.10 or later STL, a process that loads an older
   `MSVCP140.dll` crashed in `MSVCP140.dll` on the plugin's first mutex lock,

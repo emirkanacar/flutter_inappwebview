@@ -17,7 +17,8 @@ import 'windows_diagnostic_util.dart';
 //   teardown, with and without a transparent background.
 // - #2814: FindInteractionController attached while the WebView, or a
 //   child window from window.open, is closed.
-// - #2778: HeadlessInAppWebView resize, renderer crash, dispose, recreate.
+// - #2778: HeadlessInAppWebView resize, renderer crash (Page.crash and a
+//   killed renderer process), reload, dispose, recreate.
 // - #2736: InAppBrowser resize, minimize/restore and close races.
 //
 // Each test also checks that no plugin host window is left behind.
@@ -148,12 +149,12 @@ void main() {
 
       final leftOver = await pumpUntil(
         tester,
-        () => pluginChildWindows(kInlineWebViewClass).isEmpty,
+        () => pluginHostWindows(kInlineWebViewClass).isEmpty,
         timeout: const Duration(seconds: 10),
       );
       diag('inline-summary', {
         'cycles': _cycles,
-        'leaked': pluginChildWindows(kInlineWebViewClass).length,
+        'leaked': pluginHostWindows(kInlineWebViewClass).length,
         'outcomes': outcomes.toSet(),
       });
       expect(
@@ -231,14 +232,25 @@ void main() {
       for (var cycle = 0; cycle < cycles; cycle++) {
         childLoaded = false;
         child = null;
-        await parent!.evaluateJavascript(
+        // WebView2 blocks the opener's window.open until the
+        // NewWindowRequested deferral completes, which happens when the child
+        // InAppWebView is created. Pump frames while it is pending; awaiting
+        // it first would deadlock the test (frames only run on pump).
+        final opening = parent!.evaluateJavascript(
           source:
-              "window.open('about:blank#c$cycle', '_blank', 'width=300,height=200')",
+              "window.open('about:blank#c$cycle', '_blank', 'width=300,height=200'); true",
         );
         final didOpen = await pumpUntil(
           tester,
           () => childAction != null && child != null,
           timeout: const Duration(seconds: 10),
+        );
+        await opening.timeout(
+          const Duration(seconds: 5),
+          onTimeout: () {
+            diag('child-open-script-timeout', {'cycle': cycle});
+            return null;
+          },
         );
         if (!didOpen) {
           diag('child-open-missing', {'cycle': cycle});
@@ -288,24 +300,27 @@ void main() {
     'Windows #2778 headless resize, renderer crash, dispose, recreate',
     (tester) async {
       final outcomes = <String>[];
+      final failures = <String>[];
       for (var cycle = 0; cycle < _cycles; cycle++) {
-        final loaded = Completer<void>();
-        final gone = Completer<RenderProcessGoneDetail>();
+        var loads = 0;
+        final failed = Completer<ProcessFailedDetail>();
+        var terminated = false;
         final headless = HeadlessInAppWebView(
           initialSize: const Size(800, 600),
           initialData: InAppWebViewInitialData(data: _page),
-          onLoadStop: (c, url) {
-            if (!loaded.isCompleted) loaded.complete();
+          onLoadStop: (c, url) => loads++,
+          // WebView2 reports a renderer exit as RENDER_PROCESS_EXITED:
+          // onProcessFailed and onWebContentProcessDidTerminate. Only a
+          // browser-process exit maps to onRenderProcessGone.
+          onProcessFailed: (c, detail) {
+            if (!failed.isCompleted) failed.complete(detail);
           },
-          onRenderProcessGone: (c, detail) {
-            if (!gone.isCompleted) gone.complete(detail);
-          },
+          onWebContentProcessDidTerminate: (c) => terminated = true,
         );
         await headless.run();
-        await loaded.future.timeout(
-          const Duration(seconds: 20),
-          onTimeout: () => throw StateError('cycle $cycle: no onLoadStop'),
-        );
+        if (!await pumpUntil(tester, () => loads > 0)) {
+          throw StateError('cycle $cycle: no onLoadStop');
+        }
 
         for (var i = 0; i < 10; i++) {
           unawaited(headless.setSize(Size(400.0 + i * 50, 300.0 + i * 30)));
@@ -313,23 +328,46 @@ void main() {
 
         var crashed = 'no';
         if (cycle.isOdd) {
-          // Crash the renderer, then resize and dispose while WebView2 is
-          // restarting it.
-          unawaited(
-            headless.webViewController
-                    ?.callDevToolsProtocolMethod(methodName: 'Page.crash')
-                    .catchError((_) => null) ??
-                Future<void>.value(),
-          );
-          try {
-            final detail = await gone.future.timeout(
-              const Duration(seconds: 10),
+          // Crash the renderer two ways: from inside (Page.crash) and by
+          // killing the renderer process, as a real renderer failure does.
+          // Resize while it is gone, then restart it with reload().
+          final how = cycle % 4 == 1 ? 'page-crash' : 'kill';
+          if (how == 'page-crash') {
+            unawaited(
+              headless.webViewController
+                      ?.callDevToolsProtocolMethod(methodName: 'Page.crash')
+                      .then<void>((_) {}, onError: (_) {}) ??
+                  Future<void>.value(),
             );
-            crashed = 'gone(didCrash=${detail.didCrash})';
-          } on TimeoutException {
-            crashed = 'no-event';
+          } else {
+            final killed = await killWebViewRenderers();
+            if (killed.isEmpty) failures.add('$cycle: no renderer to kill');
           }
+          final gotEvent = await pumpUntil(
+            tester,
+            () => failed.isCompleted,
+            timeout: const Duration(seconds: 10),
+          );
           unawaited(headless.setSize(const Size(640, 480)));
+          var recovered = false;
+          if (gotEvent) {
+            final before = loads;
+            unawaited(headless.webViewController?.reload());
+            recovered = await pumpUntil(tester, () => loads > before);
+          }
+          final kind = gotEvent
+              ? (await failed.future).kind.toNativeValue()
+              : null;
+          crashed =
+              '$how(event=$gotEvent kind=$kind '
+              'terminated=$terminated recovered=$recovered)';
+          if (!gotEvent) failures.add('$cycle: $how: no onProcessFailed');
+          if (gotEvent && !terminated) {
+            failures.add('$cycle: $how: no onWebContentProcessDidTerminate');
+          }
+          if (gotEvent && !recovered) {
+            failures.add('$cycle: $how: no load after reload');
+          }
         }
 
         final sizeBefore = await headless.getSize();
@@ -348,14 +386,16 @@ void main() {
         tester,
         () =>
             processWindowsOfClass(kHeadlessWebViewClass).isEmpty &&
-            pluginChildWindows(kHeadlessWebViewClass).isEmpty,
+            pluginHostWindows(kHeadlessWebViewClass).isEmpty,
         timeout: const Duration(seconds: 10),
       );
       diag('headless-summary', {
         'cycles': _cycles,
         'crashOutcomes': outcomes.toSet(),
+        'failures': failures,
         'clean': clean,
       });
+      expect(failures, isEmpty);
       expect(clean, isTrue, reason: 'leaked HeadlessInAppWebView windows');
     },
     skip: _skip,

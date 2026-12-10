@@ -23,13 +23,14 @@ namespace flutter_inappwebview_plugin
 
   void HeadlessInAppWebView::setSize(const std::shared_ptr<Size2D> size) const
   {
-    if (!webView) {
+    if (!webView || !webView->webViewController || !size ||
+      size->width < 0 || size->height < 0) {
       return;
     }
     RECT rect = {
       0, 0, (LONG)size->width, (LONG)size->height
     };
-    webView->webViewController->put_Bounds(rect);
+    failedLog(webView->webViewController->put_Bounds(rect));
   }
 
   std::shared_ptr<Size2D> HeadlessInAppWebView::getSize() const

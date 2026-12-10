@@ -210,9 +210,13 @@ namespace flutter_inappwebview_plugin
       view->onMoveFocusRequested(nullptr);
     }
     if (texture_bridge_) {
-      // Stop capture first so no new frame can call back into this object.
+      // Stop capture first so no new frame can call back into this object,
+      // and release the capture objects here, on the platform thread: the
+      // unregistration callback below destroys the bridge on the raster
+      // thread, where releasing them deadlocked application quit (#2884).
       texture_bridge_->Stop();
       texture_bridge_->SetOnFrameAvailable(nullptr);
+      texture_bridge_->ReleaseCapture();
     }
 
     // UnregisterTexture is asynchronous: Flutter removes the texture on the

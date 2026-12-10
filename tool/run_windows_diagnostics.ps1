@@ -30,6 +30,8 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+# powershell -File passes "-Only a,b" as one string; split it.
+$Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $root = Split-Path -Parent $PSScriptRoot
 $example = Join-Path $root 'flutter_inappwebview_forge\example'
 $started = Get-Date
@@ -53,15 +55,26 @@ function Invoke-Step([string]$name, [scriptblock]$body) {
   $log = Join-Path $OutDir (($name -replace '[^A-Za-z0-9_.-]', '_') + '.log')
   Write-Host "==> $name"
   $global:LASTEXITCODE = 0
-  & $body *>&1 | Tee-Object -FilePath $log | Out-Host
-  $code = $global:LASTEXITCODE
+  try {
+    & $body *>&1 | Tee-Object -FilePath $log | Out-Host
+    $code = $global:LASTEXITCODE
+  } catch {
+    $_ | Out-String | Add-Content -Path $log
+    Write-Host $_
+    $code = -1
+  }
   $status = if ($code -eq 0) { 'PASS' } else { 'FAIL' }
   $results.Add(('{0}  {1} (exit {2}, log {3})' -f $status, $name, $code, (Split-Path -Leaf $log)))
 }
 
+# Prefer the repository's FVM SDK, then fvm, then flutter on PATH. The leading
+# comma keeps a one-element array from being unrolled into a string.
 function Get-Fvm {
-  if (Get-Command fvm -ErrorAction SilentlyContinue) { return @('fvm', 'flutter') }
-  return @('flutter')
+  $sdk = Join-Path $root '.fvm\flutter_sdk\bin\flutter.bat'
+  if (Test-Path $sdk) { return , @($sdk) }
+  if (Get-Command fvm -ErrorAction SilentlyContinue) { return , @('fvm', 'flutter') }
+  if (Get-Command flutter -ErrorAction SilentlyContinue) { return , @('flutter') }
+  throw 'Flutter not found: install FVM (fvm install) or put flutter on PATH.'
 }
 $flutter = Get-Fvm
 function Invoke-Flutter {
@@ -114,12 +127,12 @@ try {
   )
   Get-ChildItem 'integration_test\windows_*_diagnostic_test.dart' | Sort-Object Name | ForEach-Object {
     $file = "integration_test/$($_.Name)"
-    Invoke-Step $_.BaseName { Invoke-Flutter test $file -d windows @defines }
+    Invoke-Step $_.BaseName { Invoke-Flutter test $file --device-id=windows @defines }
   }
 
   # 4. Application quit -----------------------------------------------------
   Invoke-Step 'build-app-quit' {
-    Invoke-Flutter build windows --release -t integration_test/windows_app_quit_diagnostic_app.dart
+    Invoke-Flutter build windows --release --target=integration_test/windows_app_quit_diagnostic_app.dart
   }
   $exe = Get-ChildItem 'build\windows' -Recurse -Filter 'example.exe' -ErrorAction SilentlyContinue |
     Where-Object { $_.FullName -match '\\Release\\' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -168,5 +181,5 @@ Get-ChildItem $OutDir -Filter '*.log' | ForEach-Object {
 }
 Write-Summary ''
 Write-Summary "Output: $OutDir"
-if ($results | Where-Object { $_ -like 'FAIL*' }) { exit 1 }
+if ($results.Count -eq 0 -or ($results | Where-Object { $_ -like 'FAIL*' })) { exit 1 }
 exit 0

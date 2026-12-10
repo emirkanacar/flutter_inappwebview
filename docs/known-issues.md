@@ -15,6 +15,147 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-10 Windows runtime diagnostics (#2778, #2789, #2875, #2884)
+
+First run of the opt-in Windows diagnostics (`tool/run_windows_diagnostics.ps1`,
+`flutter_inappwebview_forge/example/integration_test/windows_*_diagnostic_test.dart`).
+Environment: Windows 11 Pro 10.0.26300 x64, WebView2 runtime 158.0.4370.61,
+Visual Studio 2026 18.13 / MSVC 14.52, `MSVCP140.dll` 14.52, Flutter 3.50.2
+(the repository pins 3.44.8 in `.fvmrc`; FVM was not installed).
+
+Defects found and fixed:
+
+- #2789, host window visible after restore: the inline host window is created
+  without `WS_VISIBLE` (visual hosting renders into the Flutter view), but
+  `InAppWebView::setVisibility(true)` always called
+  `ShowWindow(SW_SHOWNOACTIVATE)`. After the first minimize/restore the hidden
+  host became a visible top-level window (4 of 5 cycles). `setVisibility(false)`
+  now records the host's `WS_VISIBLE` state once, and `setVisibility(true)`
+  shows the host only if it was visible before.
+- Pending script calls never completed at dispose: WebView2 does not invoke a
+  pending `CallDevToolsProtocolMethod` completion after the controller is
+  closed, so `callAsyncJavaScript` (and `evaluateJavascript`) Futures hung
+  (20 of 20 inline cycles). The WebView2 callbacks also captured the handler
+  with `this`. `utils/pending_completions.h` now owns each completion;
+  `closeBeforeHostDestroyed()` and the destructor complete the rest once
+  (`evaluateJavascript`: `null`; `callAsyncJavaScript`: error
+  `The WebView was disposed before the call completed.`). A late WebView2
+  callback finds its handler gone and returns without touching the view.
+- #2778, headless `setSize`/`getSize`: `HeadlessWebViewChannelDelegate`
+  answered only `dispose`, so `HeadlessInAppWebView.setSize` and `getSize`
+  threw `MissingPluginException` on Windows. Both are now handled;
+  `HeadlessInAppWebView::setSize` also checks the controller and the size.
+- #2875, permission decisions saved in the profile:
+  `ICoreWebView2PermissionRequestedEventArgs3::SavesInProfile` defaults to
+  TRUE, so the first `PermissionResponse` was stored in the WebView2 profile
+  and `onPermissionRequest` was not called again for that origin and kind,
+  also in later sessions (a second run received no request). The handler now
+  sets `SavesInProfile(FALSE)` when the runtime supports Args3, so the app's
+  answer applies to that request only, as on the other platforms. Apps that
+  relied on WebView2 remembering a decision must store it themselves.
+- #2884, process did not exit after application quit (7 of 7 release runs
+  before the fix: the window closed, the process stayed). A `cdb` stack of
+  the hung debug build showed a deadlock. The main thread (STA) was in
+  `FlutterWindow::OnDestroy` -> `FlutterDesktopViewControllerDestroy`, waiting
+  for the engine threads. An engine thread was running the plugin's
+  asynchronous texture unregistration callback, which destroyed
+  `TextureBridgeGpu`; `~TextureBridge` released the Windows.Graphics.Capture
+  objects (`remove_Closed`, the capture item and frame pool), and their
+  agile references made a cross-apartment call into the main thread
+  (`MTAThreadWaitForCall`). `~CustomPlatformView` now calls
+  `TextureBridge::ReleaseCapture()` on the platform thread after `Stop()`, so
+  the raster thread only releases D3D resources.
+- #2778, `onProcessFailed` and `onAcceleratorKeyPressed` never fired on
+  Windows. The native side sends both events and the Windows controller
+  dispatches them, but `WindowsInAppWebViewWidgetCreationParams` and
+  `WindowsHeadlessInAppWebViewCreationParams` had neither parameter, so
+  converting the platform params dropped both callbacks. Found when the
+  renderer-crash cycles received `onWebContentProcessDidTerminate` but never
+  `onProcessFailed` (a `cdb` session showed no native exception). Both
+  classes now forward them; `test/creation_params_callbacks_test.dart` checks
+  that every callback the controller dispatches is forwarded (3/3 fail on the
+  previous sources).
+
+Diagnostic and script defects fixed (no plugin change): the host-window helper
+searched only child windows, but the inline host is a top-level window owned
+by the Flutter view, so the leak check always passed (`pluginHostWindows`
+searches both); the minimize test assumed a visible host; the #2814 test
+awaited the opener's `window.open` before pumping the frame that creates the
+child (WebView2 blocks the opener until the `NewWindowRequested` deferral
+completes); the runner script fell back to a command named `f` without FVM,
+exited 0 when no step ran, lost `-d windows` to PowerShell's `-Debug`, and
+read `-Only a,b` as one name.
+
+Evidence:
+
+- Diagnostics after the fixes (`build/windows_diagnostics/20261210-211539`):
+  lifecycle, minimize-overlay and runtime-records all pass. Inline 20 cycles,
+  0 leaked hosts, every pending call answered; child windows 10/10 opened and
+  closed, parent alive; headless 20 cycles, sizes applied, no leaked windows;
+  InAppBrowser 10/10 `onExit`, no leaked windows; minimize 5/5 hidden while
+  minimized and back to the initial (hidden) state; #2872 relative assets,
+  #2725 title, #2812 zoom 1.5/2.0, #2875 requests `[3, 4, 11]`, #2760, and the
+  Unreleased controller methods pass. No Application Error events.
+- App quit after the #2884 fix (`build/windows_diagnostics/20261210-212650`):
+  5/5 release runs load two inline, a KeepAlive and a headless WebView and
+  exit with code 0; the same three diagnostics pass in that run. The debug
+  build also exits with 0.
+- Profile build (AOT Dart, optimized native plugin; `flutter test` and
+  `flutter drive` do not run desktop integration tests in release mode):
+  the lifecycle diagnostic passes 5/5 through `flutter drive --profile` with
+  the same results (inline 20 cycles, 0 leaked; child 10/10; headless 20;
+  InAppBrowser 10/10).
+- #2789 click check added to the minimize diagnostic: `WindowFromPoint` at the
+  WebView's centre returns a window of this process before minimizing and a
+  window of another process while minimized, 5/5 cycles.
+- #2733/#2840 old runtimes: the release application-quit build with
+  `MSVCP140.dll`/`VCRUNTIME140*.dll` 14.30.30626 beside `example.exe` and
+  WebView2 154.0.4258.62 (Fixed Version, `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`)
+  passes 10/10 (four WebViews, exit 0, no Application Error event; each run
+  confirmed both versions were loaded). Control build without
+  `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR`: 3/3 crash with `0xC0000005` in
+  `MSVCP140.dll` 14.30 before any WebView loads, the #2840 signature.
+- #2778 renderer crash: the headless diagnostic now crashes the renderer in
+  10 of 20 cycles, alternately with `Page.crash` and by killing the
+  `msedgewebview2.exe --type=renderer` process. With the callback fix every
+  crash delivers `onProcessFailed` (`RENDER_PROCESS_EXITED`) and
+  `onWebContentProcessDidTerminate`, `reload()` loads the page in a new
+  renderer, and resize/dispose/recreate leave no window. On Windows a
+  renderer exit is reported through these two callbacks;
+  `onRenderProcessGone` is raised only when the browser process exits.
+- #2760: indicator colours (blue/yellow from the settings, red/green after
+  `setColor`/`setBackgroundColor`, hidden after `endRefreshing`); real touch
+  through `InjectTouchInput`: one refresh from the top of a no-scrollbar
+  page, none from a scrolled page (it scrolls 800 -> 551), none with default
+  settings and touch scrolling intact (800 -> 550). A new `flutter create`
+  app depending on the local packages builds in release, shows the WebView
+  and exits with 0.
+- `flutter_inappwebview_forge_windows/test/runtime_diagnostic_fixes_source_test.dart`
+  checks the five fixes; the four checks written before the #2884 fix fail
+  against the previous native sources.
+
+Remaining gaps:
+
+- #2884/#2957 two engines (Flutter engine boundary): a runner with two
+  `FlutterViewController`s, each owning its engine, each window with an
+  inline WebView (and a headless one in the second). After `WM_CLOSE` to the
+  second window the process crashes with `0xC0000005` in
+  `flutter_windows.dll` in 5/5 release runs, before the first engine's
+  `reload()`/`evaluateJavascript` completes; the few runs that survive hang
+  when the first window closes. A plugin-free app with the same runner
+  crashes the same way (5/5, faults in `flutter_windows.dll` at varying
+  offsets), as does the plugin build with no WebView in the second engine.
+  The Windows plugin keeps no static engine, messenger or registrar pointer.
+  The scenario cannot be validated on Flutter 3.50.2; rerun it on a newer
+  Flutter (steps in the [test plan](windows-runtime-test-plan.md#two-flutter-engines-2884)).
+- Resolved locally by these runs: #2725, #2733, #2736, #2752, #2760, #2778,
+  #2789, #2812, #2814, #2840, #2872, #2875. The remaining gates have exact steps in the
+  [Windows runtime test plan](windows-runtime-test-plan.md).
+- The runs used Flutter 3.50.2, not the pinned 3.44.8.
+- `flutter test` in `flutter_inappwebview_forge_windows` fails 6 existing
+  source tests on a `core.autocrlf=true` checkout (they search for `\n  }\n`
+  in CRLF files); all 38 pass on an LF checkout. Not changed.
+
 ## 2026-12-08 Cross-platform and toolchain PR queue review (#2575)
 
 The "Cross-platform stability" and "Toolchain and migration" PR queues were
@@ -1199,7 +1340,10 @@ Windows example build runs on CI.
 
 Remaining gaps: application quit with mounted InAppWebViews, closing one of
 two Flutter engines' windows, and a KeepAlive WebView at quit need a Windows
-run with WebView2 logs. The pre-existing native GoogleTest file
+run with WebView2 logs. 2026-12-10: the app-quit diagnostic found the process
+did not exit after quit (a capture-object release deadlock, fixed) and then
+passed 5/5; see
+[Windows runtime diagnostics](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884). The pre-existing native GoogleTest file
 (`windows/test/flutter_inappwebview_windows_plugin_test.cpp`) uses a default
 plugin constructor that no longer exists and is not built; it was not changed.
 
@@ -2047,19 +2191,19 @@ Windows/Linux target builds and macOS runtime validation remain pending.
 
 #### #2814 - Windows child-window teardown
 
-**Local status:** Implemented and source-validated; Windows/WebView2 runtime validation pending. **Affected package:** Windows WebView2/FindInteraction teardown. **Impact:** closing a child window in the reported multi-window setup exits the host process, with logs pointing at `FindInteractionController` and WebView2 environment teardown. **Root cause:** the controller removed its WebView2 find event handlers after `Stop()`/`Close()`, when the WebView2 object could already be in an invalid state. **Fix:** `InAppWebView::~InAppWebView()` now disposes and releases `FindInteractionController` before stopping, destroying, or closing the WebView2 controller. Static source regression coverage passes. **Required evidence:** reproduce the reported Windows 11 multi-window flow with and without `FindInteractionController`, then run child-window close/recreate cycles on supported WebView2 versions and confirm the host process remains alive.
+**Local status:** Resolved locally; Windows 11 / WebView2 158 child-window close/reopen with and without `FindInteractionController` passes on 2026-12-10 ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). **Affected package:** Windows WebView2/FindInteraction teardown. **Impact:** closing a child window in the reported multi-window setup exits the host process, with logs pointing at `FindInteractionController` and WebView2 environment teardown. **Root cause:** the controller removed its WebView2 find event handlers after `Stop()`/`Close()`, when the WebView2 object could already be in an invalid state. **Fix:** `InAppWebView::~InAppWebView()` now disposes and releases `FindInteractionController` before stopping, destroying, or closing the WebView2 controller. Static source regression coverage passes. **Required evidence:** reproduce the reported Windows 11 multi-window flow with and without `FindInteractionController`, then run child-window close/recreate cycles on supported WebView2 versions and confirm the host process remains alive.
 
 #### #2839 - Windows Visual Studio 2026/MSVC 14.5x build failure
 
-**Local status:** Implemented and source-validated; affected Windows toolchain build/runtime validation pending. **Affected package:** Windows native CMake target. **Impact:** Visual Studio 2026/MSVC 14.5x can fail with STL1011 from `<experimental/coroutine>`, intermittent C1041 PDB contention under parallel `/MP` builds, and older WIL headers that do not compile cleanly with Windows SDK 10.0.26100. **Fix:** Windows 1.0.9 updates WIL to `1.0.260126.7`, adds `/FS` to serialize PDB writes, and defines Microsoft's `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` compatibility escape hatch for the current C++17 target. The WebView2 dependency was already at PR #2869's `1.0.4078.44` version. Static CMake source coverage passes. **Required evidence:** build the Windows example and a consuming app with Visual Studio 2026/MSVC 14.5x and Windows SDK 10.0.26100, then run clean and incremental builds and WebView navigation/runtime smoke tests; confirm VS 2022 compatibility remains intact.
+**Local status:** Implemented; Visual Studio 2026 validated on 2026-12-10: the example and a new consuming app build with the `Visual Studio 18 2026` generator, MSVC 19.52 and Windows SDK 10.0.26100 in clean and incremental debug, profile and release builds, and the Windows runtime diagnostics pass ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). Visual Studio 2022 compatibility is not checked (not installed on that machine). **Affected package:** Windows native CMake target. **Impact:** Visual Studio 2026/MSVC 14.5x can fail with STL1011 from `<experimental/coroutine>`, intermittent C1041 PDB contention under parallel `/MP` builds, and older WIL headers that do not compile cleanly with Windows SDK 10.0.26100. **Fix:** Windows 1.0.9 updates WIL to `1.0.260126.7`, adds `/FS` to serialize PDB writes, and defines Microsoft's `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` compatibility escape hatch for the current C++17 target. The WebView2 dependency was already at PR #2869's `1.0.4078.44` version. Static CMake source coverage passes. **Required evidence:** build the Windows example and a consuming app with Visual Studio 2026/MSVC 14.5x and Windows SDK 10.0.26100, then run clean and incremental builds and WebView navigation/runtime smoke tests; confirm VS 2022 compatibility remains intact.
 
 #### #2736 - Windows InAppBrowser resize after teardown
 
-**Local status:** Implemented and source-validated; Windows native validation pending. **Affected package:** Windows InAppBrowser. **Impact:** a late `WM_SIZE` callback could reach a released WebView2 controller during focus/resize or window teardown. **Fix:** the resize path now checks both the browser wrapper and WebView2 controller before updating bounds. **Required evidence:** minimize/restore, close/resize races, focus transitions, and release builds on supported Windows/WebView2 versions.
+**Local status:** Resolved locally; Windows 11 / WebView2 158 InAppBrowser resize, minimize/restore and close races pass in debug and profile builds on 2026-12-10 ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). **Affected package:** Windows InAppBrowser. **Impact:** a late `WM_SIZE` callback could reach a released WebView2 controller during focus/resize or window teardown. **Fix:** the resize path now checks both the browser wrapper and WebView2 controller before updating bounds. **Required evidence:** minimize/restore, close/resize races, focus transitions, and release builds on supported Windows/WebView2 versions.
 
 #### #2752 - Windows WebView2 controller crashes during resize/teardown
 
-**Local status:** Implemented and source-validated in Windows 1.0.10; Windows native runtime validation pending. **Affected package:** Windows WebView2 controller lifetime. **Impact:** the upstream stack reaches `put_Bounds` and `put_RasterizationScale` while the controller is being closed, producing a native access violation in the WebView2/VC runtime path. **Root cause hypothesis:** late Flutter platform-view geometry callbacks can overlap controller teardown. **Fix:** resize, position, and visibility callbacks now stop immediately after disposal begins and serialize controller access with teardown through a mutex. **Required evidence:** reproduce transparent-background WebView creation on the affected Windows/WebView2 matrix, then run resize, minimize/restore, navigation, close, and recreate cycles in debug and release builds; confirm no access violation and no leaked child window.
+**Local status:** Implemented in Windows 1.0.10; resolved locally: Windows 11 / WebView2 158 create, resize, minimize/restore, navigation, dispose and recreate cycles, with and without a transparent background, pass in debug and profile builds on 2026-12-10 ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). **Affected package:** Windows WebView2 controller lifetime. **Impact:** the upstream stack reaches `put_Bounds` and `put_RasterizationScale` while the controller is being closed, producing a native access violation in the WebView2/VC runtime path. **Root cause hypothesis:** late Flutter platform-view geometry callbacks can overlap controller teardown. **Fix:** resize, position, and visibility callbacks now stop immediately after disposal begins and serialize controller access with teardown through a mutex. **Required evidence:** reproduce transparent-background WebView creation on the affected Windows/WebView2 matrix, then run resize, minimize/restore, navigation, close, and recreate cycles in debug and release builds; confirm no access violation and no leaked child window.
 
 #### #2763 - iOS popup WebView manager lifecycle
 
@@ -2089,7 +2233,7 @@ On 2026-12-05 a Samsung SM-S931B (Android 17 / API 37, WebView 158) passed the r
 
 #### #2778 - Windows headless WebView controller teardown
 
-**Local status:** Implemented and source-validated; Windows/WebView2 runtime validation pending. **Affected package:** Windows headless WebView. **Impact:** a late size callback could dereference a released WebView2 controller during startup or renderer teardown. **Fix:** size setters/getters now require both the WebView wrapper and controller before accessing bounds. **Required evidence:** create, resize, renderer restart, dispose, and recreate cycles on supported WebView2 runtimes.
+**Local status:** Resolved locally on 2026-12-10 (Windows 11 / WebView2 158): 20 headless create/resize/dispose/recreate cycles, 10 of them with a renderer crash (`Page.crash` or a killed renderer process) followed by `onProcessFailed`, `onWebContentProcessDidTerminate` and a successful reload. The run found and fixed dropped `onProcessFailed`/`onAcceleratorKeyPressed` callbacks and the missing headless `setSize`/`getSize` handlers ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). **Affected package:** Windows headless WebView. **Impact:** a late size callback could dereference a released WebView2 controller during startup or renderer teardown. **Fix:** size setters/getters now require both the WebView wrapper and controller before accessing bounds. **Required evidence:** create, resize, renderer restart, dispose, and recreate cycles on supported WebView2 runtimes.
 
 #### #2584 - iOS 18.4 Simulator/WebKit startup crash
 
@@ -2385,7 +2529,7 @@ and evidence only.
 ### #2760 — Windows pull-to-refresh without a vertical scrollbar
 
 **Local status:** Implemented in platform-interface 1.1.14, Windows 1.0.13,
-and root 2.1.67; Windows native build and runtime validation pending.
+and root 2.1.67; resolved locally on 2026-12-10 (Windows 11 / WebView2 158): synthetic and real `InjectTouchInput` touch, indicator colours, and a consuming-app release build pass ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)).
 **Affected package/platform:** Windows WebView2 inline `InAppWebView` and the
 Flutter platform-view pointer bridge. **Impact:** pages that intentionally
 hide or do not have a vertical scrollbar can opt into pull-to-refresh instead
@@ -2607,7 +2751,7 @@ The Android test suite covers all three mappings and asserts that the broad `pat
 
 ### #2875 — Windows crash on an unknown WebView2 permission resource
 
-**Status:** Fixed in release 2.0.1 (platform interface 1.0.1). **Impact:** Process-level crash on a normal website permission request. **Confidence:** Confirmed path.
+**Status:** Fixed in release 2.0.1 (platform interface 1.0.1); resolved locally: known and unknown permission kinds reach `onPermissionRequest` without a crash on Windows 11 / WebView2 158 on 2026-12-10, after the `SavesInProfile` fix ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). **Impact:** Process-level crash on a normal website permission request. **Confidence:** Confirmed path.
 
 WebView2 can provide a permission resource ID that this package does not know yet. In `flutter_inappwebview_forge_platform_interface/lib/src/types/permission_request.g.dart`, `PermissionResourceType.fromNativeValue(e)` is nullable, but the generated conversion force-unwraps the result. Issue [#2875](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2875) reports resource ID `13` reaching this path and crashing a Windows application.
 
@@ -2663,7 +2807,7 @@ OAuth redirect remain in the WebView, retain the POST body, and still invoke
 
 ### #2812 — Windows WebView2 page zoom
 
-**Status:** Fixed in Windows 1.0.5 and root 2.1.1. **Impact:** The shared `pageZoom` setting was unavailable on Windows even though WebView2 exposes a controller zoom factor. **Confidence:** Confirmed capability gap.
+**Status:** Fixed in Windows 1.0.5 and root 2.1.1; resolved locally: `pageZoom` 1.5 and 2.0 apply at creation and later on Windows 11 / WebView2 158 on 2026-12-10 ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). **Impact:** The shared `pageZoom` setting was unavailable on Windows even though WebView2 exposes a controller zoom factor. **Confidence:** Confirmed capability gap.
 
 Windows now maps `InAppWebViewSettings.pageZoom` to `ICoreWebView2Controller.ZoomFactor` during creation and settings updates, and reads the effective factor from WebView2 in `getRealSettings`. Static Windows regression coverage checks both setter and getter paths.
 
@@ -2683,7 +2827,7 @@ The Forge implementation now keeps `WebAuthenticationSession` as a plain disposa
 
 ### #2725 — Windows WebView2 title lookup
 
-**Status:** Fixed in Windows 1.0.5 and covered by Windows regression assertions. **Impact:** Calling `getTitle()` could return the current URL instead of the document title. **Confidence:** Confirmed native method path.
+**Status:** Fixed in Windows 1.0.5; resolved locally: `getTitle()` returns the document title on Windows 11 / WebView2 158 on 2026-12-10 ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). **Impact:** Calling `getTitle()` could return the current URL instead of the document title. **Confidence:** Confirmed native method path.
 
 The native implementation uses `ICoreWebView2.get_DocumentTitle` and converts the result to the Dart response. Static Windows coverage now protects this method from regressing to URL lookup.
 
@@ -2835,7 +2979,7 @@ Source review found no Forge-owned audio transport or default interception chang
 
 ### #2872 — Windows `loadFile` and WebView2 file-origin semantics
 
-**Status:** Fixed in Windows 1.0.4; validate on a Windows WebView2 runtime. **Impact:** `loadFile("assets/.../index.html")` can produce an unusable page because local subresources are blocked under the `file:` origin. **Confidence:** Strong report; the original file-navigation path is confirmed.
+**Status:** Fixed in Windows 1.0.4; resolved locally: relative CSS, JavaScript, images and nested URLs load on Windows 11 / WebView2 158 on 2026-12-10 ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). **Impact:** `loadFile("assets/.../index.html")` can produce an unusable page because local subresources are blocked under the `file:` origin. **Confidence:** Strong report; the original file-navigation path is confirmed.
 
 The Windows implementation resolves the Flutter asset to `data/flutter_assets/...` and passes the filesystem path to WebView2 `Navigate`. Issue [#2872](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2872) reports that the resulting `file:` page has a unique security origin and cannot load the expected resources.
 
@@ -2920,7 +3064,7 @@ The Android Forge implementation now preserves the Dart setting for federated AP
 
 ### #2840 and #2733 — Windows native lifetime crashes
 
-**Status:** Mitigated in release 2.0.3 (Windows 1.0.2); run the affected-machine native matrix before calling the creation crash fully resolved. **Impact:** Process termination during WebView creation or application shutdown. **Confidence:** Strong reports; #2733 has a confirmed static lifetime path, while #2840 still needs an affected Windows machine for native confirmation.
+**Status:** Mitigated in release 2.0.3 (Windows 1.0.2); resolved locally on 2026-12-10: with `MSVCP140.dll` 14.30 and WebView2 154, application create/quit passes 10/10, and the same build without `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR` reproduces the #2840 crash in `MSVCP140.dll` ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). **Impact:** Process termination during WebView creation or application shutdown. **Confidence:** Strong reports; #2733 has a confirmed static lifetime path, while #2840 still needs an affected Windows machine for native confirmation.
 
 Issue [#2840](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2840) reports deterministic `MSVCP140.dll` access violations during `InAppWebView` creation on affected machines. Issue [#2733](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2733) reports an exit-time access violation while static WinRT Composition objects are destroyed. The repository has a process-wide static compositor in `InAppWebViewManager`, so creation and shutdown deserve a shared native lifetime audit.
 
@@ -2928,7 +3072,7 @@ The Forge Windows implementation now keeps shared WinRT/Composition pointers out
 
 On 2026-12-08 the Windows plugin was also built with `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR` (upstream PR #2575). The MSVC 17.10 STL's `constexpr` mutex constructor crashes in an older `MSVCP140.dll` on the first lock, which matches the per-machine creation crash ([details](#2026-12-08-cross-platform-and-toolchain-pr-queue-review-2575)).
 
-**Remaining validation:** reproduce #2840 with the reported WebView2/VC runtime matrix, including a machine with an older `MSVCP140.dll`, and run create/destroy/recreate/exit tests on Windows.
+**Validation (2026-12-10):** the release application-quit build ran with `MSVCP140.dll`, `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll` 14.30.30626 next to `example.exe` (loaded instead of the system 14.52 copies) and `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` set to the WebView2 154.0.4258.62 Fixed Version runtime. 10/10 runs loaded four WebViews and exited with 0; no Application Error event. A control build without `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR` crashed 3/3 with `0xC0000005` in `MSVCP140.dll` 14.30 (offset `0x131f8`) before any WebView loaded. Create/destroy/recreate cycles pass in the [2026-12-10 diagnostics](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884).
 
 ### #2580, #2718, and #2555 — Android blocking callback and lifecycle failures
 
@@ -3137,7 +3281,7 @@ For a cross-origin document, the browser's same-origin policy can make `contentW
 
 ### #2789 and #2780 — Windows overlay and Linux WPE compatibility
 
-**Status:** Fixed in Windows 1.0.3 and Linux 1.0.1; native Windows and Linux validation remains. **Impact:** A minimized Windows WebView can continue intercepting desktop clicks; Linux builds can fail against WebKit versions below 2.50. **Confidence:** Strong report for #2789; confirmed compile-risk path for #2780.
+**Status:** Fixed in Windows 1.0.3 and Linux 1.0.1. #2789 resolved locally on Windows 11 / WebView2 158 on 2026-12-10: the host window is hidden while minimized and a click where the WebView was reaches another process ([details](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). Linux (#2780) validation remains. **Impact:** A minimized Windows WebView can continue intercepting desktop clicks; Linux builds can fail against WebKit versions below 2.50. **Confidence:** Strong report for #2789; confirmed compile-risk path for #2780.
 
 Issue [#2789](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2789) is a reproducible platform-view hit-test/overlay regression after minimizing a Windows app. Issue [#2780](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2780) matches an unguarded `webkit_web_view_get_theme_color` call in the Linux C++ source, which can cause an undefined-reference failure on older WPE WebKit versions.
 

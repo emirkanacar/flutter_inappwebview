@@ -1,6 +1,6 @@
 # Runtime Validation Pending
 
-Last reviewed: 2026-11-21
+Last reviewed: 2026-12-10
 
 Records whose local implementation or mitigation is complete but whose target
 device, provider, browser, native runtime, or release artifact has not been
@@ -13,11 +13,12 @@ the remaining gate.
 
 | Local status | Issue records | Count |
 | --- | --- | ---: |
-| Implemented or mitigated; runtime validation pending | [Issue register](#issue-register) | 73 |
+| Implemented or mitigated; runtime validation pending | [Issue register](#issue-register) | 60 |
 | Resolved locally; no runtime gate (pure Dart serialization) | [#2709](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2709) | 1 |
 | Closed by source review (no plugin-owned sink) | [#2745](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2745) | 1 |
 | Host/platform boundary (Apple/WebKit Simulator or callback limits, Android framework/provider/dependency, host app/site/Firebase config, Flutter engine/platform view) | #2570, #2584, #2598, #2636, #2659, #2680, #2688, #2698, #2713, #2723, #2727, #2753, #2796, #2815, #2831 | 15 |
 | Resolved locally; physical iOS 27 device run ([details](known-issues.md#2710-2831-and-2763--ios-fullscreen-prompt-and-multi-window-behavior)) | [#2710](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2710), [#2763](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2763), [#2787](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2787), [#2867](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2867), [#2830](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2830) ([details](known-issues.md#2830--xcode-26-webauthenticationsession-availability-compile-failure)), [#2711](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2711) ([details](known-issues.md#2711---ios-missing-plugin-error-from-a-stale-goback-call)) | 6 |
+| Resolved locally; Windows 11 / WebView2 158 diagnostics on 2026-12-10, plus `MSVCP140.dll` 14.30 and WebView2 154 for #2733 and #2840, real touch input for #2760 ([details](known-issues.md#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)) | [#2725](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2725), [#2733](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2733), [#2736](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2736), [#2752](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2752), [#2760](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2760), [#2778](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2778), [#2789](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2789), [#2812](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2812), [#2814](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2814), [#2840](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2840), [#2872](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2872), [#2875](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2875) | 12 |
 | Open implementation or reproduction | [open work plan](open-work-plan.md) | 29 |
 | **Issue export total** (upstream `OPEN` state unchanged) | | **125** |
 
@@ -37,13 +38,13 @@ Outside the 125-issue count:
 `#2536`, `#2555`, `#2568`, `#2580`, `#2590`, `#2594`, `#2600`, `#2619`, `#2641`,
 `#2654`, `#2660`, `#2673`, `#2685`, `#2687`, `#2690`, `#2697`, `#2700`,
 `#2703`, `#2707`, `#2717`, `#2718`, `#2720`,
-`#2725`, `#2728`, `#2733`, `#2736`, `#2737`, `#2741`, `#2752`, `#2757`,
-`#2760`, `#2762`, `#2778`, `#2780`, `#2782`, `#2783`,
-`#2789`, `#2791`, `#2793`, `#2797`, `#2805`, `#2811`, `#2812`, `#2813`,
-`#2814`, `#2819`, `#2826`, `#2834`, `#2835`, `#2837`, `#2839`,
-`#2840`, `#2841`, `#2842`, `#2843`, `#2846`, `#2848`, `#2849`, `#2850`,
+`#2728`, `#2737`, `#2741`, `#2757`,
+`#2762`, `#2780`, `#2782`, `#2783`,
+`#2791`, `#2793`, `#2797`, `#2805`, `#2811`, `#2813`,
+`#2819`, `#2826`, `#2834`, `#2835`, `#2837`, `#2839`,
+`#2841`, `#2842`, `#2843`, `#2846`, `#2848`, `#2849`, `#2850`,
 `#2852`, `#2855`, `#2856`, `#2859`, `#2861`, `#2862`, `#2863`,
-`#2868`, `#2872`, `#2873`, `#2875`, `#2878`, `#2880` (73).
+`#2868`, `#2873`, `#2878`, `#2880` (60).
 
 The per-issue gate is the "Required evidence" or "Remaining validation" line
 of the issue's record in `known-issues.md`.
@@ -72,6 +73,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2843, #2849 | Four clean API 35 installs and A16 cold-start plus 4 headless cycles; Android 17 (Samsung SM-S931B) profile 3/3 and release/R8 5/5 cold starts for both diagnostics. | Broader providers and older API levels. |
 | #2846 | Static migration regression. | Flutter >=3.47/AGP 9/JDK 17 built-in Kotlin; legacy AGP 8 app. |
 | #2856 | Dart payload tests. | Android API/provider matrix. |
+| #2839 | Visual Studio 2026 (MSVC 19.52, SDK 10.0.26100): example and consuming app, clean and incremental debug/profile/release builds, Windows diagnostics pass ([details](known-issues.md#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). | Visual Studio 2022 build of the example and a consuming app. |
 | #2878 | A16 without the `TextInput.show` workaround: keyboard returns; Samsung SM-S931B Android 17 the same. | Android 10, non-Samsung OEMs. |
 | Lifecycle wave (Android 1.0.53, iOS 2.1.31, desktop/Web ownership) | iOS Simulator and physical iOS 100 cycles plus 50 KeepAlive / 50 headless transfers; API 35 emulator and physical API 36 the same; Samsung SM-S931B Android 17 transfers, fullscreen, and IME pass; Web headless transfer in JS and Wasm builds ([details](known-issues.md#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)); macOS 27 50 KeepAlive / 50 headless transfers ([details](known-issues.md#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)). | Android renderer loss/provider, physical iOS keyboard/scene/popup, Windows/Linux target runs. |
 
@@ -105,7 +107,7 @@ Details for each are in `known-issues.md`.
 | Windows controller channel parity, 2026-12-07 ([details](known-issues.md#2026-12-07-windows-controller-channel-parity)) | Windows build of the new `zoomBy` and `isInFullscreen` handlers; WebView2 runs of `zoomBy`, `isInFullscreen`, `saveWebArchive`, `reloadFromOrigin`, `postUrl`, and `injectJavascriptFileFromUrl` callbacks. |
 | Content blockers fail closed, 2026-11-22 ([details](known-issues.md#2026-11-22-content-blockers-fail-closed-2928)): PR #2928 | Linux: swapping rule sets while loading keeps blocking; invalid rules stop the initial load and cancel navigations; disposing during a compile answers the navigation once. iOS (iOS 27 device) and macOS 27 passed on 2026-12-05. |
 | iOS popup content worlds and legacy async wrapper, 2026-11-22 ([details](known-issues.md#2026-11-22-upstream-hardening-prs-2914-2934-and-popup-content-worlds)): PR #2931, #2932 | None for iOS popups: page world, named-world and subframe fail-closed passed on the iOS 27 Simulator on 2026-12-06. macOS legacy wrapper with arguments passed on 2026-12-06, forced on macOS 27 ([details](known-issues.md#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)). |
-| Windows teardown at application quit, 2026-11-22 ([details](known-issues.md#2026-11-22-windows-teardown-at-application-quit-2884-2956-2957)): #2884, PR #2956, PR #2957 | Windows app quit with mounted InAppWebViews and a KeepAlive WebView, and closing one of two engines' windows, with no WebView2 `ERROR_INVALID_STATE` or 0xC000041D. |
+| Windows teardown at application quit, 2026-11-22 ([details](known-issues.md#2026-11-22-windows-teardown-at-application-quit-2884-2956-2957)): #2884, PR #2956, PR #2957 | No plugin gate left. Closing one of two engines' windows crashes in `flutter_windows.dll` with Flutter 3.50.2 also in a plugin-free app (Flutter engine boundary, 2026-12-10); rerun on a newer Flutter ([test plan](windows-runtime-test-plan.md#two-flutter-engines-2884)). App quit with two inline, a KeepAlive and a headless WebView exits with 0 (5/5 release runs, Windows 11, WebView2 158) after the 2026-12-10 deadlock fix ([details](known-issues.md#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). |
 | Keyboard and screen reader focus, 2026-11-22 ([details](known-issues.md#2026-11-22-keyboard-and-screen-reader-focus-on-macos-and-windows-2952-2953)): PRs #2952, #2953 | Windows Tab/Shift+Tab with Narrator and NVDA, including KeepAlive reattach. macOS 27 Tab/Shift+Tab, click, typing, and the VoiceOver accessibility tree and activate action passed on 2026-12-06 ([details](known-issues.md#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)). |
 | Pre-encoded JSON handler results, 2026-11-21 ([details](known-issues.md#2026-11-21-pre-encoded-json-handler-results-2948)): PR #2948 | Windows and Linux runs (valid, invalid, and large results). Android device (2026-11-21), iOS simulator (2026-11-22), and macOS 27 (2026-12-06) ([details](known-issues.md#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)) runs passed. |
 | JavaScript panel answers and Android screenshot robustness, 2026-11-21 ([details](known-issues.md#2026-11-21-javascript-panel-answers-and-android-screenshot-robustness-2943-2908)): iOS/macOS PR #2943, Android PR #2908 | Android forced compress failure. Android captures passed on 2026-11-21; iOS (panels after release, panels over a modal after a fix, paused-timers alert then dispose) passed on an iOS 27 device on 2026-12-05; macOS 27 equivalents passed the same day. |
@@ -126,7 +128,7 @@ Details for each are in `known-issues.md`.
 | --- | --- |
 | Android | Physical API/provider coverage, activity restore and rotation, malformed extras, IME/fullscreen, APK/AAB checks. |
 | iOS/macOS | Physical WebKit/AppKit across supported OS versions, UIScene, popup/presentation, keyboard, authentication, geolocation, SPM and CocoaPods consuming apps. |
-| Windows | WebView2 create/resize/dispose/recreate, affected runtime versions, minimize/focus, debug and release builds. |
+| Windows | WebView2 create/resize/dispose/recreate, affected runtime versions, minimize/focus, debug and release builds. Commands and pass criteria: [Windows runtime test plan](windows-runtime-test-plan.md). |
 | Linux | WPE/WebKit build matrix, Fedora/X11/Intel frames, GL-disabled fallback, `pkg-config` configurations. |
 
 A source test, static assertion, host build, or manifest check is supporting

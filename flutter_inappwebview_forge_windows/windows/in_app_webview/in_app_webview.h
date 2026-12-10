@@ -20,6 +20,7 @@
 #include "../types/ssl_certificate.h"
 #include "../types/url_request.h"
 #include "../types/web_history.h"
+#include "../utils/pending_completions.h"
 #include "../utils/uuid.h"
 #include "../webview_environment/webview_environment.h"
 #include "in_app_webview_settings.h"
@@ -289,6 +290,17 @@ namespace flutter_inappwebview_plugin
     // destructor then skips those calls. Idempotent.
     void closeBeforeHostDestroyed();
     bool nativeClosed_ = false;
+    // #2789: setVisibility(false) hides the host window while the Flutter
+    // window is minimized; setVisibility(true) returns it to the state it had
+    // before, so a host that was never shown (visual hosting) stays hidden.
+    // evaluateJavascript/callAsyncJavaScript completions WebView2 has not
+    // answered. Completed on close/dispose, because WebView2 drops them once
+    // the controller is closed and the Dart Future would never complete.
+    const std::shared_ptr<PendingCompletions> pendingScriptCalls_ =
+      std::make_shared<PendingCompletions>();
+    void completePendingScriptCalls();
+    bool hostHiddenByVisibility_ = false;
+    bool hostVisibleBeforeHide_ = false;
     float scaleFactor_ = 1.0;
     POINT lastCursorPos_ = { 0, 0 };
     VirtualKeyState virtualKeys_;

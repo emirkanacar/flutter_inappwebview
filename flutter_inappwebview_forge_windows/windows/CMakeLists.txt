@@ -55,6 +55,7 @@ list(APPEND PLUGIN_SOURCES
   "utils/base64.h"
   "utils/uri.h"
   "utils/uuid.h"
+  "utils/pending_completions.h"
   "types/channel_delegate.cpp"
   "types/channel_delegate.h"
   "types/base_callback_result.h"

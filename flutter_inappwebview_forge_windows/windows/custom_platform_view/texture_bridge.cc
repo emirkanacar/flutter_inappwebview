@@ -37,11 +37,25 @@ namespace flutter_inappwebview_plugin
 
   TextureBridge::~TextureBridge()
   {
+    // Without an earlier ReleaseCapture() this releases the capture objects
+    // on the destroying thread.
     const std::lock_guard<std::mutex> lock(mutex_);
     StopInternal();
     if (capture_item_) {
       capture_item_->remove_Closed(on_closed_token_);
     }
+  }
+
+  void TextureBridge::ReleaseCapture()
+  {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    StopInternal();
+    if (capture_item_) {
+      capture_item_->remove_Closed(on_closed_token_);
+    }
+    capture_session_ = nullptr;
+    frame_pool_ = nullptr;
+    capture_item_ = nullptr;
   }
 
   bool TextureBridge::Start()

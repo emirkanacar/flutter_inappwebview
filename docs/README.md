@@ -16,6 +16,7 @@ for engineering records and repository maintenance notes.
 - [PR export snapshot](source-data/pr.csv) is the checked-in pull-request metadata export used for triage.
 - [Open work plan](open-work-plan.md) lists unresolved work, priorities, acceptance criteria, and implementation phases.
 - [Runtime validation pending](runtime-validation-pending.md) lists locally implemented issues that still need real device, provider, browser, native, or artifact validation.
+- [Windows runtime test plan](windows-runtime-test-plan.md) gives the commands and pass criteria for the Windows runtime gates.
 
 ## Existing plans and triage
 

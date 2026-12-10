@@ -1115,6 +1115,16 @@ namespace flutter_inappwebview_plugin
       {
         wil::com_ptr<ICoreWebView2Deferral> deferral;
         if (channelDelegate && succeededOrLog(args->GetDeferral(&deferral))) {
+          // #2875: WebView2 saves the decision in the profile by default, so
+          // after the first answer onPermissionRequest was never called again
+          // for that origin and permission, even in later sessions. Apply the
+          // app's answer to this request only, as on the other platforms.
+          // Older runtimes lack Args3 and keep their behavior.
+          if (auto args3 = wil::com_ptr<ICoreWebView2PermissionRequestedEventArgs>(args)
+            .try_query<ICoreWebView2PermissionRequestedEventArgs3>()) {
+            failedLog(args3->put_SavesInProfile(FALSE));
+          }
+
           wil::unique_cotaskmem_string uri;
           std::string url = SUCCEEDED(args->get_Uri(&uri)) ? wide_to_utf8(uri.get()) : "";
 
@@ -2246,6 +2256,8 @@ namespace flutter_inappwebview_plugin
     if (webViewController) {
       failedLog(webViewController->Close());
     }
+    // WebView2 drops pending script completions once closed.
+    completePendingScriptCalls();
   }
 
   LRESULT CALLBACK InAppWebView::hostWindowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
@@ -2710,9 +2722,22 @@ namespace flutter_inappwebview_plugin
       return;
     }
 
+    // Completed with "null" at dispose if WebView2 never answers.
+    const auto pending = pendingScriptCalls_;
+    const auto callId = pending->add(completionHandler, "null");
+    if (callId == 0) {
+      if (completionHandler) {
+        completionHandler("null");
+      }
+      return;
+    }
+
     userContentController->createContentWorld(contentWorld,
       [=](const int& contextId)
       {
+        if (pending->closed()) {
+          return;
+        }
         nlohmann::json parameters = {
           {"expression", source},
           { "returnByValue", true }
@@ -2723,8 +2748,13 @@ namespace flutter_inappwebview_plugin
         }
 
         auto hr = webView->CallDevToolsProtocolMethod(L"Runtime.evaluate", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
-          [this, completionHandler](HRESULT errorCode, LPCWSTR returnObjectAsJson)
+          [this, pending, callId](HRESULT errorCode, LPCWSTR returnObjectAsJson)
           {
+            // Empty when dispose already completed it; this may be gone.
+            auto completionHandler = pending->take(callId);
+            if (!completionHandler) {
+              return S_OK;
+            }
             nlohmann::json result;
             if (succeededOrLog(errorCode)) {
               nlohmann::json json = nlohmann::json::parse(wide_to_utf8(returnObjectAsJson));
@@ -2741,15 +2771,15 @@ namespace flutter_inappwebview_plugin
                 }
               }
             }
-            if (completionHandler) {
-              completionHandler(result.dump());
-            }
+            completionHandler(result.dump());
             return S_OK;
           }
         ).Get());
 
-        if (failedAndLog(hr) && completionHandler) {
-          completionHandler("null");
+        if (failedAndLog(hr)) {
+          if (auto handler = pending->take(callId)) {
+            handler("null");
+          }
         }
       });
   }
@@ -2763,9 +2793,27 @@ namespace flutter_inappwebview_plugin
       return;
     }
 
+    // Completed with an error at dispose if WebView2 never answers (a
+    // pending promise is dropped when the controller closes).
+    static const std::string kDisposedResult = nlohmann::json{
+      {"value", nlohmann::json{}},
+      {"error", "The WebView was disposed before the call completed."}
+    }.dump();
+    const auto pending = pendingScriptCalls_;
+    const auto callId = pending->add(completionHandler, kDisposedResult);
+    if (callId == 0) {
+      if (completionHandler) {
+        completionHandler(kDisposedResult);
+      }
+      return;
+    }
+
     userContentController->createContentWorld(contentWorld,
       [=](const int& contextId)
       {
+        if (pending->closed()) {
+          return;
+        }
         std::vector<std::string> functionArgumentNamesList;
         std::vector<std::string> functionArgumentValuesList;
 
@@ -2790,8 +2838,13 @@ namespace flutter_inappwebview_plugin
         }
 
         auto hr = webView->CallDevToolsProtocolMethod(L"Runtime.evaluate", utf8_to_wide(parameters.dump()).c_str(), Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
-          [this, completionHandler](HRESULT errorCode, LPCWSTR returnObjectAsJson)
+          [this, pending, callId](HRESULT errorCode, LPCWSTR returnObjectAsJson)
           {
+            // Empty when dispose already completed it; this may be gone.
+            auto completionHandler = pending->take(callId);
+            if (!completionHandler) {
+              return S_OK;
+            }
             nlohmann::json result = {
               {"value", nlohmann::json{}},
               {"error", nlohmann::json{}}
@@ -2812,17 +2865,23 @@ namespace flutter_inappwebview_plugin
                 }
               }
             }
-            if (completionHandler) {
-              completionHandler(result.dump());
-            }
+            completionHandler(result.dump());
             return S_OK;
           }
         ).Get());
 
-        if (failedAndLog(hr) && completionHandler) {
-          completionHandler("null");
+        if (failedAndLog(hr)) {
+          if (auto handler = pending->take(callId)) {
+            handler("null");
+          }
         }
       });
+  }
+
+  void InAppWebView::completePendingScriptCalls()
+  {
+    // Idempotent; the handlers reply to Flutter method calls.
+    pendingScriptCalls_->completeAll();
   }
 
   void InAppWebView::addUserScript(const std::shared_ptr<UserScript> userScript) const
@@ -4126,9 +4185,27 @@ namespace flutter_inappwebview_plugin
     webViewController->put_IsVisible(visible ? TRUE : FALSE);
 
     HWND webViewHWnd = nullptr;
-    if (succeededOrLog(webViewController->get_ParentWindow(&webViewHWnd)) &&
-      webViewHWnd != nullptr) {
-      ShowWindow(webViewHWnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
+    if (!succeededOrLog(webViewController->get_ParentWindow(&webViewHWnd)) ||
+      webViewHWnd == nullptr || !IsWindow(webViewHWnd)) {
+      return;
+    }
+    if (!visible) {
+      // Record the state once, so repeated hides do not overwrite it.
+      if (!hostHiddenByVisibility_) {
+        hostVisibleBeforeHide_ =
+          (GetWindowLongPtr(webViewHWnd, GWL_STYLE) & WS_VISIBLE) != 0;
+        hostHiddenByVisibility_ = true;
+      }
+      ShowWindow(webViewHWnd, SW_HIDE);
+    }
+    else if (hostHiddenByVisibility_) {
+      hostHiddenByVisibility_ = false;
+      // The visually hosted WebView renders into the Flutter view; its host
+      // window is created hidden and must not become a visible top-level
+      // window after restore.
+      if (hostVisibleBeforeHide_) {
+        ShowWindow(webViewHWnd, SW_SHOWNOACTIVATE);
+      }
     }
   }
 
@@ -4646,6 +4723,9 @@ namespace flutter_inappwebview_plugin
         failedLog(webViewController->Close());
       }
     }
+    // Pending evaluateJavascript/callAsyncJavaScript calls are never answered
+    // by a closed controller; complete them so their Dart Futures return.
+    completePendingScriptCalls();
     for (auto& [id, channel] : webMessageChannels_) {
       if (channel) {
         channel->dispose();

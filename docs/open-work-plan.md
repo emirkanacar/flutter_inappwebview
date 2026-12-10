@@ -94,7 +94,7 @@ the Web/JS queue was closed on 2026-12-07: #2792 fixed and browser-validated,
 #2794 already in Forge, #2715 and #2495 not ported
 ([review](known-issues.md#2026-12-07-webjs-pr-queue-review-and-web-loaddata-origin-2792));
 the cross-platform and toolchain queues were closed on 2026-12-08: #2575
-ported under #2840 (Windows run pending), #2817, #2722, #2756 and #2574
+ported under #2840 (Windows run passed 2026-12-10), #2817, #2722, #2756 and #2574
 already in Forge
 ([review](known-issues.md#2026-12-08-cross-platform-and-toolchain-pr-queue-review-2575));
 #2901 and #2909-#2911 were resolved by device runs on 2026-12-05.
