@@ -15,6 +15,85 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-10 Windows focus, transparency and input (#2642, #2735, #2577, #2692, #2682)
+
+Checked with real OS input and the composited screen in
+`flutter_inappwebview_forge/example/integration_test/windows_input_diagnostic_test.dart`
+(`mouse_event`, `keybd_event`, `GetPixel` on the desktop DC). Environment:
+Windows 11 Pro 10.0.26300 x64, WebView2 158.0.4370.61, Visual Studio 2026 /
+MSVC 14.52, Flutter 3.44.8 (the pinned SDK, installed by FVM) and 3.50.2.
+
+#2642, clicks on blur-dismissed menus lost (defect, fixed):
+
+- Reproduced with a Google Sheets style menu (opens on `mousedown`) and an
+  MUI style autocomplete (list closes on input `blur`; the list's
+  `mousedown` is cancelled so the input keeps focus). Before the fix the page
+  logged window `blur`/`focus` around every click; the autocomplete closed on
+  `blur` before `click`, so the option was never selected. The first click
+  after the cursor jumped into the WebView also reached the page at (0, 0).
+- Root cause, three parts:
+  1. The inline host window (the WebView2 controller's parent) was created
+     with style 0 and the Flutter view as owner: an owned top-level window.
+     When WebView2 took keyboard focus it focused a window inside the host,
+     which deactivated the application window; the next click re-activated
+     it, and the runner's `WM_ACTIVATE` handler gave Win32 focus back to the
+     Flutter view, so WebView2 lost focus.
+  2. `onPointerDown` in `custom_platform_view.dart` called
+     `_focusNode.requestFocus()` whenever the node had no focus. While
+     WebView2 holds Win32 focus the framework parks Flutter focus on the
+     root scope, so every click requested view focus and the engine called
+     `SetFocus` on the Flutter view.
+  3. Mouse button events are sent at the last hover position; a press with
+     no hover before it used a stale position.
+- Fix:
+  - `InAppWebViewManager::createInAppWebView` creates the host with
+    `WS_CHILD | WS_CLIPSIBLINGS`, still hidden (the page is drawn by the
+    texture). `InAppWebView::setPosition` places a child host in Flutter view
+    client coordinates; the old screen-coordinate path stays for any
+    top-level host.
+  - `_shouldTakeFlutterFocus()`: a page click requests Flutter focus only
+    while another Flutter node holds it (not when focus is parked on the
+    root scope), so a focused `TextField` still loses focus.
+  - `onPointerDown`/`onPointerUp` send the pointer position before the
+    button state.
+- Evidence: menu item and autocomplete option clicked with no window
+  `blur` in the log; a `<select>` popup opens directly below the element
+  (element bottom 362, popup top 365, same left edge); real key presses go
+  to a Flutter `TextField` and to a page input in turn across four clicks;
+  the full diagnostics pass on Flutter 3.44.8 (lifecycle 4/4, minimize
+  click-through 5/5, runtime records 7/7, input 5/5, app quit 5/5, no
+  Application Error events). Regression: two source checks in
+  `flutter_inappwebview_forge_windows/test/runtime_diagnostic_fixes_source_test.dart`
+  fail without the fix.
+- Not covered: IME candidate window position and multi-monitor setups with
+  mixed DPI.
+
+#2735, `transparentBackground` (no defect in Forge): Forge already applies
+alpha 0 when the setting is `true` at creation and in `setSettings`. Screen
+pixels over a red Flutter backdrop: red with `true` at creation and after
+`setSettings(true)`; the page background with `false` at creation and after
+`setSettings(false)` (18,18,18, the dark-theme default, on that machine).
+
+#2577, focus and fill by `evaluateJavascript` (not reproduced):
+`txt_amount.focus()` makes it `document.activeElement`; the reporter's
+script fills the value, dispatches the synthetic focus event and submits the
+form (`submitted=100`). Before the user clicks the page
+`document.hasFocus()` is `false` and a programmatic `focus()` fires no
+`focus` event, as in Chromium for any page without window focus; a
+synthetic `dispatchEvent` reaches listeners.
+
+#2692, desktop not clickable while minimized: the #2789 click-through check
+covers it (`WindowFromPoint` at the WebView centre returns another process's
+window while the app is minimized, 5/5; see the
+[2026-12-10 diagnostics](#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)).
+
+#2682, release build crashes on some machines only, debug works: the report
+has no stack trace. The symptoms match #2840 (the release plugin uses the
+system `MSVCP140.dll`, the debug plugin the debug CRT; one reporter found it
+machine-specific), which is fixed and validated with `MSVCP140.dll` 14.30
+and a crashing control build. Treated as resolved by #2840; a new report
+with a stack would reopen it.
+
 ## 2026-12-10 Windows runtime diagnostics (#2778, #2789, #2875, #2884)
 
 First run of the opt-in Windows diagnostics (`tool/run_windows_diagnostics.ps1`,
@@ -151,7 +230,9 @@ Remaining gaps:
 - Resolved locally by these runs: #2725, #2733, #2736, #2752, #2760, #2778,
   #2789, #2812, #2814, #2840, #2872, #2875. The remaining gates have exact steps in the
   [Windows runtime test plan](windows-runtime-test-plan.md).
-- The runs used Flutter 3.50.2, not the pinned 3.44.8.
+- The first runs used Flutter 3.50.2. A full rerun on the pinned 3.44.8
+  (installed by FVM) on 2026-12-10 passed, with the #2642 changes in place
+  ([details](#2026-12-10-windows-focus-transparency-and-input-2642-2735-2577-2692-2682)).
 - `flutter test` in `flutter_inappwebview_forge_windows` fails 6 existing
   source tests on a `core.autocrlf=true` checkout (they search for `\n  }\n`
   in CRLF files); all 38 pass on an LF checkout. Not changed.

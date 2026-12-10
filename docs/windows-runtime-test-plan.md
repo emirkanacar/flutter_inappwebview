@@ -128,6 +128,31 @@ forge package (otherwise pub uses the published versions), add an
 `flutter build windows --release`, start the executable and close it. Pass:
 the build succeeds, the app starts a WebView2 process and exits with 0.
 
+## Focus, transparency and mouse input (#2642, #2735, #2577)
+
+Passed on 2026-12-10
+([result](known-issues.md#2026-12-10-windows-focus-transparency-and-input-2642-2735-2577-2692-2682)).
+`windows_input_diagnostic_test.dart` runs with the other diagnostics. It
+moves the real cursor, clicks and types, and reads screen pixels, so keep the
+test window in front, do not touch the mouse or keyboard, and keep other
+windows off it while it runs.
+
+Pass values:
+
+- `transparent`: `controlRed=true` in every sample (the window was
+  visible); `red=true` for `initialTrue` and `setTrue`, `red=false` for
+  `setFalse` and `initialFalse`.
+- `dropdown`: the log contains `all-click` and `opt-click`, no `win-blur`,
+  and `value=Option 1`.
+- `select`: a popup whose left edge matches the element and whose top is
+  within 40 logical pixels of the element's bottom.
+- `keyboard`: `step4=(flutter: abef, page: cdgh)`.
+- `focus`: `active=txt_amount`, `submitted=100`.
+
+By hand in a consuming app:
+Type in a Flutter `TextField`, click the page, type, click the field again:
+each keystroke lands where the last click was.
+
 ## Two Flutter engines (#2884)
 
 Blocked by the Flutter engine on 3.50.2: the plugin-free control below

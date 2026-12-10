@@ -123,4 +123,51 @@ void main() {
     final setSize = _body(headless, 'void HeadlessInAppWebView::setSize(');
     expect(setSize, contains('!webView->webViewController'));
   });
+
+  test('the inline host is a child window of the Flutter view (#2642)', () {
+    // As an owned top-level window, WebView2 focus deactivated the app
+    // window and every click re-activated it: the page saw blur on each
+    // click and blur-dismissed menus lost their item clicks.
+    final manager = _read('windows/in_app_webview/in_app_webview_manager.cpp');
+    final create = _body(
+      manager,
+      'void InAppWebViewManager::createInAppWebView(',
+    );
+    expect(create, contains('WS_CHILD | WS_CLIPSIBLINGS'));
+
+    final setPosition = webView.substring(
+      webView.indexOf('void InAppWebView::setPosition('),
+      webView.indexOf('void InAppWebView::setVisibility('),
+    );
+    expect(setPosition, contains('& WS_CHILD) != 0'));
+    expect(
+      setPosition,
+      contains('SetWindowPos(webViewHWnd, nullptr, scaled_x, scaled_y'),
+    );
+  });
+
+  test('a page click does not pull Win32 focus back to Flutter (#2642)', () {
+    final view = _read('lib/src/in_app_webview/custom_platform_view.dart');
+    final gate = view.substring(
+      view.indexOf('bool _shouldTakeFlutterFocus()'),
+      view.indexOf('Widget build(BuildContext context)'),
+    );
+    expect(gate, contains('manager.primaryFocus != manager.rootScope'));
+
+    final down = view.substring(
+      view.indexOf('onPointerDown: (ev) {'),
+      view.indexOf('onPointerUp: (ev) {'),
+    );
+    expect(down, isNot(contains('if (!_focusNode.hasFocus)')));
+    expect(down, contains('if (_shouldTakeFlutterFocus())'));
+    // A click with no hover before it must not land at the last position.
+    expect(
+      down.indexOf('_controller._setCursorPos(ev.localPosition)'),
+      lessThan(
+        down.indexOf(
+          'InAppWebViewPointerEventKind.down,\n                    button',
+        ),
+      ),
+    );
+  });
 }

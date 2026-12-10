@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Windows: clicks no longer blur the page, so blur-dismissed menu items (Google Sheets, MUI) can be clicked ([#2642](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2642)).
 - Windows: `onProcessFailed` and `onAcceleratorKeyPressed` fire ([#2778](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2778)).
 - Windows: the app process exits after quit with WebViews mounted ([#2884](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2884)); no visible host window after minimize/restore ([#2789](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2789)); pending JavaScript calls complete at dispose; `HeadlessInAppWebView.setSize`/`getSize` work ([#2778](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2778)); `onPermissionRequest` runs for every request ([#2875](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2875)).
 - Windows: build the plugin with `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR`, so it no longer crashes in an older `MSVCP140.dll` when a WebView is created ([#2575](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2575)).

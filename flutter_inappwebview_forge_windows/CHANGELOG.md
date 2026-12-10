@@ -1,5 +1,14 @@
 ## Unreleased
 
+- Mouse clicks no longer make the page lose focus, so items of menus that
+  close on blur (Google Sheets toolbar menus, MUI autocomplete) can be
+  clicked ([#2642](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2642)).
+  The inline WebView's hidden host window is now a child of the Flutter view
+  instead of an owned top-level window, so WebView2 focus no longer
+  deactivates the application window, and a click on the page requests
+  Flutter focus only while another Flutter widget holds it. The first click
+  after the cursor enters the WebView is sent at the click position instead
+  of the last hover position.
 - `onProcessFailed` and `onAcceleratorKeyPressed` now fire on Windows for
   `InAppWebView` and `HeadlessInAppWebView`
   ([#2778](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2778)).

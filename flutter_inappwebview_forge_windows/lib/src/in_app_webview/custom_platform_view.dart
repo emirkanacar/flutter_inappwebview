@@ -458,6 +458,20 @@ class _CustomPlatformViewState extends State<CustomPlatformView>
     _reportWidgetPosition();
   }
 
+  /// Whether a click on the page should move Flutter focus to this view.
+  ///
+  /// Only while another Flutter widget holds focus, so that it loses it.
+  /// When Flutter focus is parked on the root scope, keyboard focus is outside
+  /// the Flutter view, usually in this page: requesting focus would make the
+  /// engine take Win32 focus back, and the page would see blur on every click
+  /// and close blur-dismissed menus before their item is clicked (#2642).
+  bool _shouldTakeFlutterFocus() {
+    if (_focusNode.hasFocus) return false;
+    final manager = FocusManager.instance;
+    return manager.primaryFocus != null &&
+        manager.primaryFocus != manager.rootScope;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Focus(
@@ -502,10 +516,10 @@ class _CustomPlatformViewState extends State<CustomPlatformView>
                   _reportSurfaceSize();
                   _reportWidgetPosition();
 
-                  if (!_focusNode.hasFocus) {
+                  if (_shouldTakeFlutterFocus()) {
                     _focusNode.requestFocus();
                     Future.delayed(const Duration(milliseconds: 50), () {
-                      if (!_focusNode.hasFocus) {
+                      if (_shouldTakeFlutterFocus()) {
                         _focusNode.requestFocus();
                       }
                     });
@@ -523,6 +537,9 @@ class _CustomPlatformViewState extends State<CustomPlatformView>
                     );
                     return;
                   }
+                  // A click without a preceding hover (first event after the
+                  // cursor jumped in) must not land at the last known spot.
+                  _controller._setCursorPos(ev.localPosition);
                   final button = _getButton(ev.buttons);
                   _downButtons[ev.pointer] = button;
                   _controller._setPointerButtonState(
@@ -543,6 +560,7 @@ class _CustomPlatformViewState extends State<CustomPlatformView>
                     );
                     return;
                   }
+                  _controller._setCursorPos(ev.localPosition);
                   final button = _downButtons.remove(ev.pointer);
                   if (button != null) {
                     _controller._setPointerButtonState(

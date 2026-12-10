@@ -364,110 +364,115 @@ void main() {
       // screen uses, instead of synthetic Flutter events. The test binding
       // drops device pointer events unless told to pass them on.
       final binding = IntegrationTestWidgetsFlutterBinding.instance;
-      binding.shouldPropagateDevicePointerEvents = true;
-      addTearDown(() => binding.shouldPropagateDevicePointerEvents = false);
-      final runner = flutterRunnerWindow();
-      expect(runner, isNotNull, reason: 'Flutter runner window not found');
+      // Reset in the body: flutter_test checks it before tear-downs run.
+      try {
+        binding.shouldPropagateDevicePointerEvents = true;
+        final runner = flutterRunnerWindow();
+        expect(runner, isNotNull, reason: 'Flutter runner window not found');
 
-      Future<Map<String, Object?>> touchDrag(
-        PullToRefreshSettings settings, {
-        required String page,
-        int scrollY = 0,
-      }) async {
-        var refreshes = 0;
-        late PullToRefreshController ptr;
-        ptr = PullToRefreshController(
-          settings: settings,
-          onRefresh: () {
-            refreshes++;
-            ptr.endRefreshing();
-          },
-        );
-        final loaded = Completer<InAppWebViewController>();
-        await _mount(
-          tester,
-          InAppWebView(
-            key: UniqueKey(),
-            pullToRefreshController: ptr,
-            initialData: InAppWebViewInitialData(data: page),
-            onLoadStop: (c, url) {
-              if (!loaded.isCompleted) loaded.complete(c);
+        Future<Map<String, Object?>> touchDrag(
+          PullToRefreshSettings settings, {
+          required String page,
+          int scrollY = 0,
+        }) async {
+          var refreshes = 0;
+          late PullToRefreshController ptr;
+          ptr = PullToRefreshController(
+            settings: settings,
+            onRefresh: () {
+              refreshes++;
+              ptr.endRefreshing();
             },
-          ),
+          );
+          final loaded = Completer<InAppWebViewController>();
+          await _mount(
+            tester,
+            InAppWebView(
+              key: UniqueKey(),
+              pullToRefreshController: ptr,
+              initialData: InAppWebViewInitialData(data: page),
+              onLoadStop: (c, url) {
+                if (!loaded.isCompleted) loaded.complete(c);
+              },
+            ),
+          );
+          expect(await pumpUntil(tester, () => loaded.isCompleted), isTrue);
+          final controller = await loaded.future;
+          if (scrollY > 0) {
+            await controller.scrollTo(x: 0, y: scrollY);
+            await tester.pump(const Duration(milliseconds: 300));
+          }
+          final before = await controller.getScrollY();
+
+          final rect = tester.getRect(find.byType(InAppWebView));
+          final ratio = tester.view.devicePixelRatio;
+          final origin = clientOrigin(runner!.hwnd);
+          final x = origin.x + (rect.center.dx * ratio).round();
+          final y = origin.y + ((rect.top + 20) * ratio).round();
+          final ownWindow = windowAtPoint(x, y).ownProcess;
+
+          injectTouch(TouchPhase.down, x, y);
+          // Let the async top-of-page check finish before moving.
+          await tester.pump(const Duration(milliseconds: 400));
+          for (var i = 1; i <= 12; i++) {
+            injectTouch(TouchPhase.move, x, y + (i * 15 * ratio).round());
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          injectTouch(TouchPhase.up, x, y + (12 * 15 * ratio).round());
+          await tester.pump(const Duration(milliseconds: 800));
+          final after = await controller.getScrollY();
+          await _unmount(tester);
+          return {
+            'refreshes': refreshes,
+            'scrollBefore': before,
+            'scrollAfter': after,
+            'ownWindow': ownWindow,
+          };
+        }
+
+        const shortPage =
+            '<body style="overflow:hidden;margin:0"><p>no scrollbar</p></body>';
+        const longPage =
+            '<body style="margin:0"><div style="height:4000px">long</div></body>';
+
+        final atTop = await touchDrag(
+          PullToRefreshSettings(allowWithNoScrollbar: true),
+          page: shortPage,
         );
-        expect(await pumpUntil(tester, () => loaded.isCompleted), isTrue);
-        final controller = await loaded.future;
-        if (scrollY > 0) {
-          await controller.scrollTo(x: 0, y: scrollY);
-          await tester.pump(const Duration(milliseconds: 300));
+        final scrolled = await touchDrag(
+          PullToRefreshSettings(allowWithNoScrollbar: true),
+          page: longPage,
+          scrollY: 800,
+        );
+        final defaults = await touchDrag(
+          PullToRefreshSettings(),
+          page: longPage,
+          scrollY: 800,
+        );
+        diag('2760-touch', {
+          'noScrollbarAtTop': atTop,
+          'scrolledMiddle': scrolled,
+          'defaultSettings': defaults,
+        });
+        for (final run in [atTop, scrolled, defaults]) {
+          expect(
+            run['ownWindow'],
+            isTrue,
+            reason: 'the touch point is covered by another window',
+          );
         }
-        final before = await controller.getScrollY();
-
-        final rect = tester.getRect(find.byType(InAppWebView));
-        final ratio = tester.view.devicePixelRatio;
-        final origin = clientOrigin(runner!.hwnd);
-        final x = origin.x + (rect.center.dx * ratio).round();
-        final y = origin.y + ((rect.top + 20) * ratio).round();
-        final ownWindow = windowAtPoint(x, y).ownProcess;
-
-        injectTouch(TouchPhase.down, x, y);
-        // Let the async top-of-page check finish before moving.
-        await tester.pump(const Duration(milliseconds: 400));
-        for (var i = 1; i <= 12; i++) {
-          injectTouch(TouchPhase.move, x, y + (i * 15 * ratio).round());
-          await tester.pump(const Duration(milliseconds: 16));
-        }
-        injectTouch(TouchPhase.up, x, y + (12 * 15 * ratio).round());
-        await tester.pump(const Duration(milliseconds: 800));
-        final after = await controller.getScrollY();
-        await _unmount(tester);
-        return {
-          'refreshes': refreshes,
-          'scrollBefore': before,
-          'scrollAfter': after,
-          'ownWindow': ownWindow,
-        };
-      }
-
-      const shortPage =
-          '<body style="overflow:hidden;margin:0"><p>no scrollbar</p></body>';
-      const longPage =
-          '<body style="margin:0"><div style="height:4000px">long</div></body>';
-
-      final atTop = await touchDrag(
-        PullToRefreshSettings(allowWithNoScrollbar: true),
-        page: shortPage,
-      );
-      final scrolled = await touchDrag(
-        PullToRefreshSettings(allowWithNoScrollbar: true),
-        page: longPage,
-        scrollY: 800,
-      );
-      final defaults = await touchDrag(
-        PullToRefreshSettings(),
-        page: longPage,
-        scrollY: 800,
-      );
-      diag('2760-touch', {
-        'noScrollbarAtTop': atTop,
-        'scrolledMiddle': scrolled,
-        'defaultSettings': defaults,
-      });
-      for (final run in [atTop, scrolled, defaults]) {
+        expect(atTop['refreshes'], 1, reason: 'no refresh from the top');
+        expect(scrolled['refreshes'], 0, reason: 'refreshed mid-page');
+        expect(defaults['refreshes'], 0, reason: 'refreshed with defaults');
         expect(
-          run['ownWindow'],
+          (defaults['scrollAfter']! as num) <
+              (defaults['scrollBefore']! as num),
           isTrue,
-          reason: 'the touch point is covered by another window',
+          reason: 'touch drag did not scroll the page with default settings',
         );
+      } finally {
+        binding.shouldPropagateDevicePointerEvents = false;
       }
-      expect(atTop['refreshes'], 1, reason: 'no refresh from the top');
-      expect(scrolled['refreshes'], 0, reason: 'refreshed mid-page');
-      expect(defaults['refreshes'], 0, reason: 'refreshed with defaults');
-      expect(
-        (defaults['scrollAfter']! as num) < (defaults['scrollBefore']! as num),
-        isTrue,
-        reason: 'touch drag did not scroll the page with default settings',
-      );
     },
     skip: _skip,
     timeout: _timeout,

@@ -107,6 +107,41 @@ final class _Win32 {
           Int32 Function(Uint32, Pointer<Uint8>),
           int Function(int, Pointer<Uint8>)
         >('InjectTouchInput');
+    getWindowRect = user32
+        .lookupFunction<
+          Int32 Function(IntPtr, Pointer<Int32>),
+          int Function(int, Pointer<Int32>)
+        >('GetWindowRect');
+    isWindowVisible = user32
+        .lookupFunction<Int32 Function(IntPtr), int Function(int)>(
+          'IsWindowVisible',
+        );
+    keybdEvent = user32
+        .lookupFunction<
+          Void Function(Uint8, Uint8, Uint32, IntPtr),
+          void Function(int, int, int, int)
+        >('keybd_event');
+    setCursorPos = user32
+        .lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>(
+          'SetCursorPos',
+        );
+    mouseEvent = user32
+        .lookupFunction<
+          Void Function(Uint32, Uint32, Uint32, Uint32, IntPtr),
+          void Function(int, int, int, int, int)
+        >('mouse_event');
+    getDC = user32.lookupFunction<IntPtr Function(IntPtr), int Function(int)>(
+      'GetDC',
+    );
+    releaseDC = user32
+        .lookupFunction<Int32 Function(IntPtr, IntPtr), int Function(int, int)>(
+          'ReleaseDC',
+        );
+    getPixel = DynamicLibrary.open('gdi32.dll')
+        .lookupFunction<
+          Uint32 Function(IntPtr, Int32, Int32),
+          int Function(int, int, int)
+        >('GetPixel');
     getLastError = kernel32.lookupFunction<Uint32 Function(), int Function()>(
       'GetLastError',
     );
@@ -147,6 +182,14 @@ final class _Win32 {
   late final int Function(int) windowFromPoint;
   late final int Function(int, int) initializeTouchInjection;
   late final int Function(int, Pointer<Uint8>) injectTouchInput;
+  late final int Function(int, Pointer<Int32>) getWindowRect;
+  late final int Function(int) isWindowVisible;
+  late final void Function(int, int, int, int) keybdEvent;
+  late final int Function(int, int) setCursorPos;
+  late final void Function(int, int, int, int, int) mouseEvent;
+  late final int Function(int) getDC;
+  late final int Function(int, int) releaseDC;
+  late final int Function(int, int, int) getPixel;
   late final int Function() getLastError;
   late final int Function() getCurrentProcessId;
   late final int Function() getProcessHeap;
@@ -422,4 +465,75 @@ void diag(String tag, [Map<String, Object?> fields = const {}]) {
   final buffer = StringBuffer('WINDOWS_DIAG $tag');
   fields.forEach((key, value) => buffer.write(' $key=$value'));
   debugPrint(buffer.toString());
+}
+
+/// Colour of the screen pixel at ([x], [y]) in physical pixels, as
+/// `(r, g, b)` read from the desktop DC (what the user sees, after DWM
+/// composition).
+({int r, int g, int b}) screenPixel(int x, int y) {
+  final w = _Win32.instance;
+  final dc = w.getDC(0);
+  try {
+    final colorRef = w.getPixel(dc, x, y);
+    return (
+      r: colorRef & 0xff,
+      g: (colorRef >> 8) & 0xff,
+      b: (colorRef >> 16) & 0xff,
+    );
+  } finally {
+    w.releaseDC(0, dc);
+  }
+}
+
+const _mouseLeftDown = 0x0002;
+const _mouseLeftUp = 0x0004;
+
+/// Moves the real cursor to ([x], [y]) in physical screen pixels.
+void moveMouse(int x, int y) => _Win32.instance.setCursorPos(x, y);
+
+/// A real left click (`mouse_event`) at ([x], [y]) in physical screen
+/// pixels: the OS delivers it to the window under the point, as a user's
+/// click would be.
+Future<void> clickMouse(int x, int y) async {
+  final w = _Win32.instance;
+  w.setCursorPos(x, y);
+  await Future<void>.delayed(const Duration(milliseconds: 50));
+  w.mouseEvent(_mouseLeftDown, 0, 0, 0, 0);
+  await Future<void>.delayed(const Duration(milliseconds: 80));
+  w.mouseEvent(_mouseLeftUp, 0, 0, 0, 0);
+}
+
+/// Screen rectangles (physical pixels) of the visible top-level windows of
+/// other processes, such as WebView2's `<select>` and context-menu popups.
+List<({int left, int top, int right, int bottom})> foreignVisibleWindowRects() {
+  if (!Platform.isWindows) return const [];
+  final w = _Win32.instance;
+  final pid = w.getCurrentProcessId();
+  final pidOut = w.alloc<Uint32>(4);
+  final rect = w.alloc<Int32>(16);
+  try {
+    return [
+      for (final hwnd in _enumerate((cb) => w.enumWindows(cb, 0)))
+        if (w.isWindowVisible(hwnd) != 0 &&
+            w.getWindowThreadProcessId(hwnd, pidOut) != 0 &&
+            pidOut.value != pid &&
+            w.getWindowRect(hwnd, rect) != 0)
+          (left: rect[0], top: rect[1], right: rect[2], bottom: rect[3]),
+    ];
+  } finally {
+    w.free(rect);
+    w.free(pidOut);
+  }
+}
+
+/// Types [text] (letters and digits only) with real key presses
+/// (`keybd_event`), delivered to the window that has keyboard focus.
+Future<void> typeKeys(String text) async {
+  final w = _Win32.instance;
+  for (final unit in text.toUpperCase().codeUnits) {
+    w.keybdEvent(unit, 0, 0, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    w.keybdEvent(unit, 0, 0x0002 /* KEYEVENTF_KEYUP */, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+  }
 }

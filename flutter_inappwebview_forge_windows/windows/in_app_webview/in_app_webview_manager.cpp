@@ -129,7 +129,15 @@ namespace flutter_inappwebview_plugin
     RECT bounds;
     GetClientRect(plugin->registrar->GetView()->GetNativeWindow(), &bounds);
 
-    auto hwnd = CreateWindowEx(0, windowClass_.lpszClassName, L"", 0, 0,
+    // Upstream #2642: the host is a hidden child of the Flutter view, not an
+    // owned top-level window. When WebView2 takes keyboard focus it focuses a
+    // window inside the host; as a separate top-level window that
+    // deactivated the application window, and the next click re-activated
+    // it, so the page saw blur/focus on every click and blur-closed menus
+    // lost their item clicks. A child keeps focus changes inside one
+    // top-level window. It stays hidden: the page is drawn by the texture.
+    auto hwnd = CreateWindowEx(0, windowClass_.lpszClassName, L"",
+      WS_CHILD | WS_CLIPSIBLINGS, 0,
       0, bounds.right - bounds.left, bounds.bottom - bounds.top,
       plugin->registrar->GetView()->GetNativeWindow(),
       nullptr,

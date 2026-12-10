@@ -4160,7 +4160,14 @@ namespace flutter_inappwebview_plugin
       GetWindowRect(flutterWindowHWnd, &flutterWindowRect);
 
       HWND webViewHWnd;
-      if (succeededOrLog(webViewController->get_ParentWindow(&webViewHWnd))) {
+      if (succeededOrLog(webViewController->get_ParentWindow(&webViewHWnd)) &&
+        webViewHWnd && IsWindow(webViewHWnd)) {
+        if ((GetWindowLongPtr(webViewHWnd, GWL_STYLE) & WS_CHILD) != 0) {
+          // Child host (#2642): Flutter view client coordinates.
+          ::SetWindowPos(webViewHWnd, nullptr, scaled_x, scaled_y, 0, 0,
+            SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+          return;
+        }
         ::SetWindowPos(webViewHWnd,
           nullptr,
           static_cast<int>(flutterWindowRect.left + scaled_x - borderWidth),
