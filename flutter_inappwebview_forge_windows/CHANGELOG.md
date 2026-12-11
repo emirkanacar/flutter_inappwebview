@@ -1,5 +1,19 @@
 ## Unreleased
 
+- A method call with a missing or wrongly typed argument returns an
+  `invalid_arguments` error instead of terminating the application. Plugins
+  build without C++ exceptions in `std::get`/`map::at`, so the existing
+  guard never ran; the argument helpers now check before reading. This also
+  covers `CookieManager`, which reads its arguments in an async callback.
+- `disableContextMenu` now stops the context menu when a `ContextMenu` is
+  set: no `onCreateContextMenu` event and no custom items.
+- `shouldOverrideUrlLoading` reports a clicked link as `LINK_ACTIVATED`, and
+  `tel:`, `mailto:` and app-scheme launches go through
+  `shouldOverrideUrlLoading` before `onLaunchingExternalUriScheme`, so
+  `InAppWebViewNavigationGuard` handles them instead of WebView2's own
+  prompt.
+- Tab traversal into the page with `enableAccessibilityFocus` keeps working
+  after `HardwareKeyboard.clearState`.
 - Mouse clicks no longer make the page lose focus, so items of menus that
   close on blur (Google Sheets toolbar menus, MUI autocomplete) can be
   clicked ([#2642](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2642)).

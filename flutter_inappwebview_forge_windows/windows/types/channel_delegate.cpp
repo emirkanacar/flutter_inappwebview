@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 
+#include "../utils/flutter.h"
 #include "../utils/log.h"
 #include "../utils/util.h"
 #include "channel_delegate.h"
@@ -58,6 +59,9 @@ namespace flutter_inappwebview_plugin
     try {
       HandleMethodCall(method_call, std::move(forwardingResult));
       return;
+    }
+    catch (const ChannelArgumentError& e) {
+      errorMessage = method_call.method_name() + ": " + e.message;
     }
     catch (const std::exception& e) {
       errorMessage = method_call.method_name() + ": " + e.what();

@@ -326,7 +326,17 @@ namespace flutter_inappwebview_plugin
 
   void InAppWebView::onContextMenuRequested(ICoreWebView2ContextMenuRequestedEventArgs* args)
   {
-    if (!args || !contextMenu || !lifecycle_.acceptsCallbacks()) {
+    if (!args || !lifecycle_.acceptsCallbacks()) {
+      return;
+    }
+    // AreDefaultContextMenusEnabled(FALSE) alone does not stop the event once
+    // a handler is registered: WebView2 still raised it and showed the
+    // custom items. disableContextMenu means no menu and no event.
+    if (settings && settings->disableContextMenu) {
+      failedLog(args->put_Handled(TRUE));
+      return;
+    }
+    if (!contextMenu) {
       return;
     }
 
@@ -709,6 +719,14 @@ namespace flutter_inappwebview_plugin
                 BOOL isRedirect = redirectedRequestId.has_value() && !redirectedRequestId.value().empty();
 
                 std::optional<NavigationActionType> navigationType = isRedirect ? NavigationActionType::other : std::optional<NavigationActionType>{};
+                // Fetch.requestPaused does not say whether the user activated
+                // a link; NavigationStarting, which runs before the request is
+                // paused, does. Without it a clicked link reached
+                // shouldOverrideUrlLoading as a navigation without a gesture.
+                if (!isRedirect && isForMainFrame && lastNavigationAction_ && lastNavigationAction_->request &&
+                  lastNavigationAction_->request->url == url) {
+                  navigationType = lastNavigationAction_->navigationType;
+                }
 
                 auto urlRequest = std::make_shared<URLRequest>(url, method, headers, body);
                 auto navigationAction = std::make_shared<NavigationAction>(
@@ -1854,29 +1872,82 @@ namespace flutter_inappwebview_plugin
               origin,
               static_cast<bool>(isUserInitiated));
 
-            auto callback = std::make_unique<WebViewChannelDelegate::LaunchingExternalUriSchemeCallback>();
-            auto defaultBehaviour = [deferral, args](const std::optional<std::shared_ptr<LaunchingExternalUriSchemeResponse>> response)
+            wil::com_ptr<ICoreWebView2LaunchingExternalUriSchemeEventArgs> argsRef = args;
+            auto dispatchLaunching = [this, deferral, argsRef, request]()
               {
-                failedLog(args->put_Cancel(FALSE));
-                if (deferral) {
-                  failedLog(deferral->Complete());
+                if (!channelDelegate) {
+                  failedLog(argsRef->put_Cancel(FALSE));
+                  if (deferral) {
+                    failedLog(deferral->Complete());
+                  }
+                  return;
                 }
+                auto callback = std::make_unique<WebViewChannelDelegate::LaunchingExternalUriSchemeCallback>();
+                auto defaultBehaviour = [deferral, argsRef](const std::optional<std::shared_ptr<LaunchingExternalUriSchemeResponse>> response)
+                  {
+                    failedLog(argsRef->put_Cancel(FALSE));
+                    if (deferral) {
+                      failedLog(deferral->Complete());
+                    }
+                  };
+                callback->nonNullSuccess = [deferral, argsRef](const std::shared_ptr<LaunchingExternalUriSchemeResponse> response)
+                  {
+                    failedLog(argsRef->put_Cancel(response ? response->cancel : FALSE));
+                    if (deferral) {
+                      failedLog(deferral->Complete());
+                    }
+                    return false;
+                  };
+                callback->defaultBehaviour = defaultBehaviour;
+                callback->error = [defaultBehaviour](const std::string& error_code, const std::string& error_message, const flutter::EncodableValue* error_details)
+                  {
+                    debugLog(error_code + ", " + error_message);
+                    defaultBehaviour(std::nullopt);
+                  };
+                channelDelegate->onLaunchingExternalUriScheme(request, std::move(callback));
               };
-            callback->nonNullSuccess = [deferral, args](const std::shared_ptr<LaunchingExternalUriSchemeResponse> response)
-              {
-                failedLog(args->put_Cancel(response ? response->cancel : FALSE));
-                if (deferral) {
-                  failedLog(deferral->Complete());
-                }
-                return false;
-              };
-            callback->defaultBehaviour = defaultBehaviour;
-            callback->error = [defaultBehaviour](const std::string& error_code, const std::string& error_message, const flutter::EncodableValue* error_details)
-              {
-                debugLog(error_code + ", " + error_message);
-                defaultBehaviour(std::nullopt);
-              };
-            channelDelegate->onLaunchingExternalUriScheme(std::move(request), std::move(callback));
+
+            // Fetch interception only pauses http(s) requests, so a tel:,
+            // mailto: or app-scheme link never reached shouldOverrideUrlLoading
+            // and WebView2 showed its own "open app" prompt. Ask
+            // shouldOverrideUrlLoading first, as the other platforms do; a
+            // cancel stops the launch, an allow continues with
+            // onLaunchingExternalUriScheme.
+            if (settings && settings->useShouldOverrideUrlLoading) {
+              auto urlRequest = std::make_shared<URLRequest>(uriValue, std::optional<std::string>{}, std::optional<std::map<std::string, std::string>>{}, std::optional<std::vector<uint8_t>>{});
+              auto navigationAction = std::make_shared<NavigationAction>(
+                urlRequest,
+                true,
+                false,
+                isUserInitiated ? NavigationActionType::linkActivated : NavigationActionType::other);
+              auto overrideCallback = std::make_unique<WebViewChannelDelegate::ShouldOverrideUrlLoadingCallback>();
+              overrideCallback->nonNullSuccess = [deferral, argsRef, dispatchLaunching](const NavigationActionPolicy actionPolicy)
+                {
+                  if (actionPolicy == NavigationActionPolicy::allow) {
+                    dispatchLaunching();
+                  }
+                  else {
+                    failedLog(argsRef->put_Cancel(TRUE));
+                    if (deferral) {
+                      failedLog(deferral->Complete());
+                    }
+                  }
+                  return false;
+                };
+              overrideCallback->defaultBehaviour = [dispatchLaunching](const std::optional<const NavigationActionPolicy> actionPolicy)
+                {
+                  dispatchLaunching();
+                };
+              overrideCallback->error = [dispatchLaunching](const std::string& error_code, const std::string& error_message, const flutter::EncodableValue* error_details)
+                {
+                  debugLog(error_code + ", " + error_message);
+                  dispatchLaunching();
+                };
+              channelDelegate->shouldOverrideUrlLoading(std::move(navigationAction), std::move(overrideCallback));
+              return S_OK;
+            }
+
+            dispatchLaunching();
             return S_OK;
           })
         .Get(), nullptr);

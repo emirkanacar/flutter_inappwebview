@@ -140,6 +140,9 @@ class InAppWebViewCrashRecovery extends StatefulWidget {
   final Duration recoveryWindow;
 
   /// Whether to scroll back to the position from before the failure.
+  ///
+  /// The position comes from `onScrollChanged`, which Windows does not
+  /// report, so on Windows only the URL is restored.
   final bool restoreScrollPosition;
 
   /// Called after each failure with what was done about it.

@@ -789,18 +789,21 @@ class _CustomPlatformViewState extends State<CustomPlatformView>
 class _TabKeyTracker {
   static DateTime _pressedAt = DateTime.fromMillisecondsSinceEpoch(0);
   static bool _shift = false;
-  static bool _installed = false;
+  static bool _handle(KeyEvent event) {
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.tab) {
+      _pressedAt = DateTime.now();
+      _shift = HardwareKeyboard.instance.isShiftPressed;
+    }
+    return false;
+  }
 
+  /// Registers the handler again on every call: `HardwareKeyboard.clearState`
+  /// drops all handlers (flutter_test calls it between tests), and a one-time
+  /// install left later web views without Tab tracking.
   static void install() {
-    if (_installed) return;
-    _installed = true;
-    HardwareKeyboard.instance.addHandler((event) {
-      if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.tab) {
-        _pressedAt = DateTime.now();
-        _shift = HardwareKeyboard.instance.isShiftPressed;
-      }
-      return false;
-    });
+    HardwareKeyboard.instance
+      ..removeHandler(_handle)
+      ..addHandler(_handle);
   }
 
   /// `true` for Tab, `false` for Shift+Tab, `null` if the current focus change

@@ -29,7 +29,7 @@ From the repository root:
 powershell -ExecutionPolicy Bypass -File tool/run_windows_diagnostics.ps1
 ```
 
-It runs `pub get`, debug and release builds, the three diagnostic tests and
+It runs `pub get`, debug and release builds, every diagnostic test and
 five application-quit runs, and writes `build/windows_diagnostics/<time>/`
 (`summary.txt`, one log per step, `crash-events.log`). Pass: every step
 `PASS`, exit code 0, `crash events since start: 0`, and these summary lines:
@@ -181,6 +181,34 @@ engine2 closes, engine1 logs a reload and `eval=42`, and the process exits
 with 0 within 10 s of closing engine1, five runs out of five, with no
 Application Error event. If the control fails, the Flutter engine does not
 support the scenario and the run says nothing about the plugin.
+
+## Feature records (channel validation, context menu, guard, focus)
+
+`windows_features_diagnostic_test.dart` covers the Windows records that
+needed a WebView2 run. The runner script picks it up with the other
+`windows_*_diagnostic_test.dart` files; alone, from
+`flutter_inappwebview_forge/example`:
+
+```powershell
+fvm flutter test integration_test/windows_features_diagnostic_test.dart -d windows --dart-define=RUN_WINDOWS_DIAGNOSTICS=true
+```
+
+It moves the real mouse and presses real keys: keep the desktop idle and
+the runner window unobstructed. Pass: `All tests passed!` (9 tests) and these
+`WINDOWS_DIAG` lines:
+
+| Line | Pass value |
+| --- | --- |
+| `channel-validation` | every outcome starts with `invalid_arguments`; `validSet=true validGet=ok` |
+| `context-menu` | hits `0`, `7:<link>`, `9`; `clicked=1:Forge item`; `hitsWhileDisabled=0`, `initialPopups=0/0` |
+| `navigation-guard` | `external` has the off-list host and `tel:123`; `blocked` has `noUserGesture:tel:456` and `blockedHost:https://blocked.test/after` |
+| `frame-infos` | `failures=3/3`, three distinct frames |
+| `accessibility-focus` | `before > a > b > after > b > a` |
+| `crash-recovery` | `reloaded`, `recreated`, `gaveUp`; `fallback=true` |
+
+Screen readers are not covered: with Narrator (Ctrl+Win+Enter) or NVDA
+running, Tab into the example's WebView and check that the page's inputs
+are announced, then Tab out; repeat after a KeepAlive reattach.
 
 ## After a run
 

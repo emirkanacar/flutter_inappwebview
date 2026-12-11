@@ -32,7 +32,7 @@ void WebMessageListenerChannelDelegate::HandleMethodCall(
   }
 
   auto& methodName = method_call.method_name();
-  auto& args = std::get<flutter::EncodableMap>(*method_call.arguments());
+  auto& args = fl_arguments_map(method_call.arguments());
 
   if (string_equals(methodName, "postMessage")) {
     InAppWebView* webView = webMessageListener_->webView();
@@ -45,7 +45,7 @@ void WebMessageListenerChannelDelegate::HandleMethodCall(
     int64_t messageType = 0;
 
     if (fl_map_contains_not_null(args, "message")) {
-      auto messageMap = std::get<flutter::EncodableMap>(args.at(make_fl_value("message")));
+      auto messageMap = fl_value_as<flutter::EncodableMap>(fl_map_at(args, "message"), "message");
       if (fl_map_contains_not_null(messageMap, "type")) {
         messageType = messageMap.at(make_fl_value("type")).LongValue();
       }

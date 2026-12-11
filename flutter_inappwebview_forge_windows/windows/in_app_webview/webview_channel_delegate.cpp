@@ -161,7 +161,7 @@ namespace flutter_inappwebview_plugin
       return;
     }
 
-    auto& arguments = std::get<flutter::EncodableMap>(*method_call.arguments());
+    auto& arguments = fl_arguments_map(method_call.arguments());
     auto& methodName = method_call.method_name();
 
     if (!webView->acceptsCallbacks()) {

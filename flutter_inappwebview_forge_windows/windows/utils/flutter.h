@@ -80,6 +80,61 @@ namespace flutter_inappwebview_plugin
     return encodableMap;
   }
 
+  // Upstream #2856 (Windows): Flutter's CMake template builds plugins with
+  // _HAS_EXCEPTIONS=0, so std::get and map::at do not throw on a missing key
+  // or a wrong type: they fail fast and terminate the process. The argument
+  // helpers check first and throw this language-level exception instead,
+  // which ChannelDelegate turns into an `invalid_arguments` error.
+  struct ChannelArgumentError
+  {
+    std::string message;
+  };
+
+  [[noreturn]] static inline void throw_channel_argument_error(const std::string& message)
+  {
+    throw ChannelArgumentError{ message };
+  }
+
+  static inline const flutter::EncodableValue& fl_map_at(const flutter::EncodableMap& map, const char* key)
+  {
+    auto it = map.find(make_fl_value(key));
+    if (it == map.end()) {
+      throw_channel_argument_error(std::string("missing argument '") + key + "'");
+    }
+    return it->second;
+  }
+
+  template<typename T>
+  static inline const T& fl_value_as(const flutter::EncodableValue& value, const char* what)
+  {
+    auto typed = std::get_if<T>(&value);
+    if (!typed) {
+      throw_channel_argument_error(std::string("argument '") + what + "' has the wrong type");
+    }
+    return *typed;
+  }
+
+  static inline int64_t fl_value_as_long(const flutter::EncodableValue& value, const char* what)
+  {
+    if (auto v32 = std::get_if<int32_t>(&value)) {
+      return *v32;
+    }
+    if (auto v64 = std::get_if<int64_t>(&value)) {
+      return *v64;
+    }
+    throw_channel_argument_error(std::string("argument '") + what + "' is not an integer");
+  }
+
+  /// The method call's arguments as a map; throws ChannelArgumentError when
+  /// they are missing or not a map.
+  static inline const flutter::EncodableMap& fl_arguments_map(const flutter::EncodableValue* arguments)
+  {
+    if (!arguments || arguments->IsNull()) {
+      throw_channel_argument_error("missing arguments");
+    }
+    return fl_value_as<flutter::EncodableMap>(*arguments, "arguments");
+  }
+
   static inline bool fl_map_contains(const flutter::EncodableMap& map, const char* key)
   {
     return map_contains(map, make_fl_value(key));
@@ -93,19 +148,19 @@ namespace flutter_inappwebview_plugin
   template<typename T, typename std::enable_if<(!std::is_same<T, int32_t>::value && !std::is_same<T, int64_t>::value), bool>::type* = nullptr>
   static inline T get_fl_map_value(const flutter::EncodableMap& map, const char* key)
   {
-    return std::get<T>(map.at(make_fl_value(key)));
+    return fl_value_as<T>(fl_map_at(map, key), key);
   }
 
   template<typename T, typename std::enable_if<std::is_same<T, int32_t>::value, bool>::type* = nullptr>
   static inline int64_t get_fl_map_value(const flutter::EncodableMap& map, const char* key)
   {
-    return map.at(make_fl_value(key)).LongValue();
+    return fl_value_as_long(fl_map_at(map, key), key);
   }
 
   template<typename T, typename std::enable_if<std::is_same<T, int64_t>::value, bool>::type* = nullptr>
   static inline int64_t get_fl_map_value(const flutter::EncodableMap& map, const char* key)
   {
-    return map.at(make_fl_value(key)).LongValue();
+    return fl_value_as_long(fl_map_at(map, key), key);
   }
 
   template<typename T, typename std::enable_if<((!is_mappish<T>::value && !is_vector<T>::value && !std::is_same<T, int32_t>::value && !std::is_same<T, int64_t>::value) ||
@@ -152,11 +207,14 @@ namespace flutter_inappwebview_plugin
     using K = typename T::key_type;
     using V = typename T::mapped_type;
 
+    if (!fl_map_contains_not_null(map, key)) {
+      return std::nullopt;
+    }
     auto flMap = std::get_if<flutter::EncodableMap>(&map.at(make_fl_value(key)));
     if (flMap) {
       T mapValue = {};
       for (auto itr = flMap->begin(); itr != flMap->end(); itr++) {
-        mapValue.insert({ std::get<K>(itr->first),  std::get<V>(itr->second) });
+        mapValue.insert({ fl_value_as<K>(itr->first, key), fl_value_as<V>(itr->second, key) });
       }
       return make_pointer_optional<T>(&mapValue);
     }
@@ -175,11 +233,14 @@ namespace flutter_inappwebview_plugin
   {
     using V = typename T::value_type;
 
+    if (!fl_map_contains_not_null(map, key)) {
+      return std::nullopt;
+    }
     auto flList = std::get_if<flutter::EncodableList>(&map.at(make_fl_value(key)));
     if (flList) {
       T vecValue;
       for (auto itr = flList->begin(); itr != flList->end(); itr++) {
-        vecValue.push_back(std::get<V>(*itr));
+        vecValue.push_back(fl_value_as<V>(*itr, key));
       }
       return make_pointer_optional<T>(&vecValue);
     }

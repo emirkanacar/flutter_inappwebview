@@ -157,6 +157,11 @@ final class _Win32 {
           Pointer<Void> Function(IntPtr, Uint32, IntPtr),
           Pointer<Void> Function(int, int, int)
         >('HeapAlloc');
+    getGUIThreadInfo = user32
+        .lookupFunction<
+          Int32 Function(Uint32, Pointer<Uint8>),
+          int Function(int, Pointer<Uint8>)
+        >('GetGUIThreadInfo');
     heapFree = kernel32
         .lookupFunction<
           Int32 Function(IntPtr, Uint32, Pointer<Void>),
@@ -190,6 +195,7 @@ final class _Win32 {
   late final int Function(int) getDC;
   late final int Function(int, int) releaseDC;
   late final int Function(int, int, int) getPixel;
+  late final int Function(int, Pointer<Uint8>) getGUIThreadInfo;
   late final int Function() getLastError;
   late final int Function() getCurrentProcessId;
   late final int Function() getProcessHeap;
@@ -535,5 +541,91 @@ Future<void> typeKeys(String text) async {
     await Future<void>.delayed(const Duration(milliseconds: 30));
     w.keybdEvent(unit, 0, 0x0002 /* KEYEVENTF_KEYUP */, 0);
     await Future<void>.delayed(const Duration(milliseconds: 30));
+  }
+}
+
+const _mouseRightDown = 0x0008;
+const _mouseRightUp = 0x0010;
+
+/// A real right click at ([x], [y]) in physical screen pixels.
+Future<void> rightClickMouse(int x, int y) async {
+  final w = _Win32.instance;
+  w.setCursorPos(x, y);
+  await Future<void>.delayed(const Duration(milliseconds: 50));
+  w.mouseEvent(_mouseRightDown, 0, 0, 0, 0);
+  await Future<void>.delayed(const Duration(milliseconds: 80));
+  w.mouseEvent(_mouseRightUp, 0, 0, 0, 0);
+}
+
+/// Virtual-key codes used by the diagnostics.
+abstract final class VirtualKey {
+  static const tab = 0x09;
+  static const enter = 0x0D;
+  static const shift = 0x10;
+  static const escape = 0x1B;
+  static const down = 0x28;
+}
+
+/// Presses and releases [vk] with real key events, holding Shift when
+/// [shift].
+Future<void> pressKey(int vk, {bool shift = false}) async {
+  final w = _Win32.instance;
+  if (shift) w.keybdEvent(VirtualKey.shift, 0, 0, 0);
+  w.keybdEvent(vk, 0, 0, 0);
+  await Future<void>.delayed(const Duration(milliseconds: 40));
+  w.keybdEvent(vk, 0, 0x0002, 0);
+  if (shift) w.keybdEvent(VirtualKey.shift, 0, 0x0002, 0);
+  await Future<void>.delayed(const Duration(milliseconds: 40));
+}
+
+Future<List<int>> _webViewProcesses({required bool renderers}) async {
+  if (!Platform.isWindows) return const [];
+  final filter = renderers
+      ? '\$browsers -contains \$_.ParentProcessId -and '
+            '\$_.CommandLine -like "*--type=renderer*"'
+      : '\$_.ParentProcessId -eq $pid';
+  final script =
+      '\$all = Get-CimInstance Win32_Process -Filter "Name=\'msedgewebview2.exe\'"; '
+      '\$browsers = @(\$all | Where-Object { \$_.ParentProcessId -eq $pid } | '
+      'ForEach-Object { \$_.ProcessId }); '
+      '\$all | Where-Object { $filter } | ForEach-Object { \$_.ProcessId }';
+  final result = await Process.run('powershell', [
+    '-NoProfile',
+    '-NonInteractive',
+    '-Command',
+    script,
+  ]);
+  return [
+    for (final line in (result.stdout as String).split('\n'))
+      if (int.tryParse(line.trim()) case final id?) id,
+  ];
+}
+
+/// Process IDs of this app's WebView2 renderer processes.
+Future<List<int>> webViewRendererPids() => _webViewProcesses(renderers: true);
+
+/// Kills this app's WebView2 browser processes (every WebView of the
+/// environment fails with `BROWSER_PROCESS_EXITED`). Returns their IDs.
+Future<List<int>> killWebViewBrowsers() async {
+  final ids = await _webViewProcesses(renderers: false);
+  for (final id in ids) {
+    Process.killPid(id);
+  }
+  return ids;
+}
+
+/// The class of the window that has keyboard focus in the foreground thread,
+/// or `null` when none does.
+String? focusedWindowClass() {
+  final w = _Win32.instance;
+  // GUITHREADINFO (x64): cbSize, flags, hwndActive at 8, hwndFocus at 16.
+  final info = w.alloc<Uint8>(72);
+  try {
+    info.cast<Uint32>().value = 72;
+    if (w.getGUIThreadInfo(0, info) == 0) return null;
+    final focus = Pointer<IntPtr>.fromAddress(info.address + 16).value;
+    return focus == 0 ? null : _className(w, focus);
+  } finally {
+    w.free(info);
   }
 }

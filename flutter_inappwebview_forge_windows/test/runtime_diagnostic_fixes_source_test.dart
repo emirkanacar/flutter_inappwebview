@@ -170,4 +170,85 @@ void main() {
       ),
     );
   });
+
+  test('malformed channel arguments do not terminate the process', () {
+    // Plugins build with _HAS_EXCEPTIONS=0: std::get and map::at fail fast.
+    final helpers = _read('windows/utils/flutter.h');
+    expect(helpers, contains('struct ChannelArgumentError'));
+    expect(
+      helpers,
+      contains('return fl_value_as<T>(fl_map_at(map, key), key);'),
+    );
+    expect(helpers, isNot(contains('return std::get<T>(map.at(')));
+    expect(helpers, contains('fl_arguments_map('));
+
+    final guard = _read('windows/types/channel_delegate.cpp');
+    expect(guard, contains('catch (const ChannelArgumentError& e)'));
+
+    for (final path in [
+      'windows/cookie_manager.cpp',
+      'windows/in_app_webview/webview_channel_delegate.cpp',
+      'windows/webview_environment/webview_environment_channel_delegate.cpp',
+      'windows/web_message/web_message_channel.cpp',
+      'windows/web_message/web_message_listener_channel_delegate.cpp',
+    ]) {
+      final source = _read(path);
+      expect(
+        source,
+        isNot(
+          contains('std::get<flutter::EncodableMap>(*method_call.arguments())'),
+        ),
+        reason: path,
+      );
+      expect(
+        source,
+        contains('fl_arguments_map(method_call.arguments())'),
+        reason: path,
+      );
+    }
+
+    // CookieManager reads its arguments in an async environment callback,
+    // outside ChannelDelegate's guard.
+    final cookies = _read('windows/cookie_manager.cpp');
+    expect(cookies, contains('catch (const ChannelArgumentError& e)'));
+  });
+
+  test('disableContextMenu stops the event and the menu', () {
+    final webView = _read('windows/in_app_webview/in_app_webview.cpp');
+    final handler = webView.substring(
+      webView.indexOf('void InAppWebView::onContextMenuRequested('),
+    );
+    final disabled = handler.indexOf('settings->disableContextMenu');
+    expect(disabled, isNonNegative);
+    expect(disabled, lessThan(handler.indexOf('if (!contextMenu)')));
+  });
+
+  test('link activations and external schemes reach the URL guard', () {
+    final webView = _read('windows/in_app_webview/in_app_webview.cpp');
+    expect(
+      webView,
+      contains('navigationType = lastNavigationAction_->navigationType;'),
+    );
+    final launching = webView.substring(
+      webView.indexOf('add_LaunchingExternalUriScheme('),
+      webView.indexOf('add_LaunchingExternalUriScheme_HResult);'),
+    );
+    expect(
+      launching,
+      contains('settings && settings->useShouldOverrideUrlLoading'),
+    );
+    expect(launching, contains('channelDelegate->shouldOverrideUrlLoading('));
+    expect(launching, contains('put_Cancel(TRUE)'));
+  });
+
+  test('Tab tracking survives HardwareKeyboard.clearState', () {
+    final view = _read('lib/src/in_app_webview/custom_platform_view.dart');
+    final install = view.substring(
+      view.indexOf('static void install()'),
+      view.indexOf('static bool? recentTraversal()'),
+    );
+    expect(install, contains('..removeHandler(_handle)'));
+    expect(install, contains('..addHandler(_handle)'));
+    expect(install, isNot(contains('_installed')));
+  });
 }

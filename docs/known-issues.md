@@ -15,6 +15,96 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-11 Windows feature runtime pass (channel validation, context menu, navigation guard)
+
+Runtime checks for the Windows records that were waiting for a WebView2 run,
+in `flutter_inappwebview_forge/example/integration_test/windows_features_diagnostic_test.dart`
+(real `mouse_event`/`keybd_event` input, a local `HttpServer`, renderer and
+browser processes killed by PID). Environment: Windows 11 Pro 10.0.26300
+x64, WebView2 158.0.4370.61, Visual Studio 2026 / MSVC 14.52, Flutter 3.44.8.
+All 9 tests pass after the fixes below.
+
+Method-channel argument validation (defect, fixed):
+
+- A `setCookie` call without `name` terminated the app (fast fail
+  `0xc0000409`, `FAST_FAIL_INVALID_ARG`; earlier a debug CRT abort). The cdb
+  stack ends in `std::_Throw_bad_variant_access` from `get_fl_map_value` in
+  `CookieManager::setCookie`.
+- Root cause: Flutter's Windows CMake template builds plugins with
+  `_HAS_EXCEPTIONS=0`, so `std::get` and `map::at` do not throw on a missing
+  key or a wrong type; they fail fast, and `ChannelDelegate`'s try/catch never
+  ran. `CookieManager` also reads its arguments inside the async
+  default-environment callback, outside that guard.
+- Fix: `utils/flutter.h` adds `ChannelArgumentError`, `fl_map_at`,
+  `fl_value_as`, `fl_value_as_long`, and `fl_arguments_map`, which check
+  before reading and throw `ChannelArgumentError`. `get_fl_map_value` and the
+  map/list optional helpers use them. The channel delegates read their
+  argument map through `fl_arguments_map`, `ChannelDelegate` catches
+  `ChannelArgumentError`, and `CookieManager` catches it in the async
+  callback; all return `invalid_arguments`.
+- Evidence: missing `name`, a non-string `url`, and no arguments return
+  `invalid_arguments` with the key in the message; a valid `setCookie` and
+  `getCookie` work afterwards in the same process.
+
+Context menu, `disableContextMenu` (defect, fixed): with a `ContextMenu`
+set, `AreDefaultContextMenusEnabled(FALSE)` did not stop
+`ContextMenuRequested`, so the event fired and the custom items showed.
+`onContextMenuRequested` now marks the event handled and returns when the
+setting is on. Evidence: plain text (type 0), link (type 7 with the URL) and
+input (type 9) hits; a custom item selected with Down+Enter reaches
+`onContextMenuActionItemClicked`; with `disableContextMenu` from
+`setSettings` or at creation (with and without a `ContextMenu`) there is no
+event and no popup window.
+
+Navigation guard on Windows (two defects, fixed):
+
+- A clicked link reached `shouldOverrideUrlLoading` without
+  `LINK_ACTIVATED`, so `requireUserGestureForExternal` blocked every
+  off-list host. With `useShouldOverrideUrlLoading` the callback comes from
+  `Fetch.requestPaused`, which has no gesture; it now takes the navigation
+  type from the matching `NavigationStarting` (same URL, main frame, not a
+  redirect).
+- `tel:` and other external schemes never reached
+  `shouldOverrideUrlLoading` (Fetch pauses only http(s) requests) and
+  WebView2 showed its own "open app" prompt, which also swallowed the next
+  clicks. `LaunchingExternalUriScheme` now asks `shouldOverrideUrlLoading`
+  first when it is enabled: cancel stops the launch, allow continues with
+  `onLaunchingExternalUriScheme`.
+- Evidence: blocked host, off-list host opened externally, `tel:123` opened
+  externally, a page-timer `tel:456` blocked as `noUserGesture`, a redirect
+  to a blocked host stopped, an allowed host loaded. A `file:` link from a
+  non-file page is refused by Chromium in the renderer and raises no event.
+  `evaluateJavascript` cannot stand for a script without a gesture: WebView2
+  runs `ExecuteScript` with a user activation.
+
+Passed without changes:
+
+- `onProcessFailed` frame list: killing the renderer of three cross-origin
+  iframes reports 3 failures with 3 distinct frames (URLs and names), main
+  page alive.
+- `InAppWebViewCrashRecovery`: renderer kill reloads, browser kill recreates
+  with the same URL, a third failure shows the fallback (`gaveUp`). Windows
+  does not report `onScrollChanged`, so the scroll position is not restored
+  there; the helper's documentation now says so.
+- `injectJavascriptFileFromUrl`: `onLoad` for an asset script (jQuery
+  3.3.1), `onError` for a missing file.
+- #2948 pre-encoded JSON: valid and map results, invalid JSON and injection
+  rejected with `SyntaxError`, a 200000-item array in about 230 ms, a
+  throwing handler rejects.
+- `deleteBrowsingData`: cookie and localStorage cleared.
+- Keyboard focus (#2953, `enableAccessibilityFocus`): Tab goes
+  button > input a > input b > button, Shift+Tab back; Win32 focus is on
+  `Chrome_WidgetWin_0` while the page has focus. A test-only gap was fixed on
+  the way: `HardwareKeyboard.clearState` (called by flutter_test between
+  tests) removed the Tab tracker's handler, which was installed once; it is
+  now registered again for each web view.
+
+Regression: four source checks in
+`flutter_inappwebview_forge_windows/test/runtime_diagnostic_fixes_source_test.dart`.
+
+Not covered: Narrator and NVDA (screen readers cannot be driven by the
+test), KeepAlive reattach with Tab focus, Visual Studio 2022 builds.
+
 ## 2026-12-10 Windows focus, transparency and input (#2642, #2735, #2577, #2692, #2682)
 
 Checked with real OS input and the composited screen in

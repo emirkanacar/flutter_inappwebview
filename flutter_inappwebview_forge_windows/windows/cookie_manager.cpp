@@ -21,7 +21,7 @@ namespace flutter_inappwebview_plugin
   void CookieManager::HandleMethodCall(const flutter::MethodCall<flutter::EncodableValue>& method_call,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result)
   {
-    auto& arguments = std::get<flutter::EncodableMap>(*method_call.arguments());
+    auto& arguments = fl_arguments_map(method_call.arguments());
     auto& methodName = method_call.method_name();
 
     auto webViewEnvironmentId = get_optional_fl_map_value<std::string>(arguments, "webViewEnvironmentId");
@@ -110,9 +110,26 @@ namespace flutter_inappwebview_plugin
       callback(webViewEnvironment);
     }
     else {
-      plugin->webViewEnvironmentManager->createOrGetDefaultWebViewEnvironment([callback](WebViewEnvironment* webViewEnvironment)
+      // The arguments are read in the callback. When the default environment
+      // is created first, it runs later from a WebView2 completion handler,
+      // outside ChannelDelegate's guard: an uncaught exception for a missing
+      // or wrong-type argument terminated the process. Every branch reads its
+      // arguments before completing the result, so the error is the only
+      // reply.
+      plugin->webViewEnvironmentManager->createOrGetDefaultWebViewEnvironment([callback, result_, methodName](WebViewEnvironment* webViewEnvironment)
         {
-          callback(webViewEnvironment);
+          try {
+            callback(webViewEnvironment);
+          }
+          catch (const ChannelArgumentError& e) {
+            result_->Error("invalid_arguments", methodName + ": " + e.message);
+          }
+          catch (const std::exception& e) {
+            result_->Error("invalid_arguments", methodName + ": " + e.what());
+          }
+          catch (...) {
+            result_->Error("invalid_arguments", methodName + ": unexpected native exception");
+          }
         });
     }
   }
