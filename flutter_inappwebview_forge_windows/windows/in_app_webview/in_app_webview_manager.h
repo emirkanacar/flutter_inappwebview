@@ -29,6 +29,9 @@ namespace flutter_inappwebview_plugin
     const FlutterInappwebviewWindowsPlugin* plugin;
     std::map<uint64_t, std::unique_ptr<CustomPlatformView>> webViews;
     std::map<std::string, std::unique_ptr<CustomPlatformView>> keepAliveWebViews;
+    // Texture id of an attached KeepAlive view -> its keepAliveId, so that
+    // disposing the attached view returns it to keepAliveWebViews.
+    std::map<uint64_t, std::string> attachedKeepAliveIds;
     std::map<int64_t, std::unique_ptr<NewWindowRequestedArgs>> windowWebViews;
     int64_t windowAutoincrementId = 0;
 

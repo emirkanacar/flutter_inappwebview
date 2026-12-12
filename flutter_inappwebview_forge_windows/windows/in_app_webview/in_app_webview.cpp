@@ -3966,6 +3966,12 @@ namespace flutter_inappwebview_plugin
 
   double InAppWebView::getZoomScale() const
   {
+    // Read the controller: ZoomFactorChanged, which updates the cached value,
+    // is not raised for every programmatic change.
+    double current = zoomScaleFactor_;
+    if (webViewController && SUCCEEDED(webViewController->get_ZoomFactor(&current))) {
+      return current;
+    }
     return zoomScaleFactor_;
   }
 

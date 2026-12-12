@@ -210,6 +210,30 @@ Screen readers are not covered: with Narrator (Ctrl+Win+Enter) or NVDA
 running, Tab into the example's WebView and check that the page's inputs
 are announced, then Tab out; repeat after a KeepAlive reattach.
 
+## KeepAlive, bridge, controller methods, hover (remaining gates)
+
+`windows_remaining_diagnostic_test.dart`, run the same way as the feature
+records (real input; keep the desktop idle):
+
+```powershell
+fvm flutter test integration_test/windows_remaining_diagnostic_test.dart -d windows --dart-define=RUN_WINDOWS_DIAGNOSTICS=true
+```
+
+Pass: `All tests passed!` (6 tests) and these `WINDOWS_DIAG` lines:
+
+| Line | Pass value |
+| --- | --- |
+| `2793` | `fromJs={count: 2}`, `toJs={"count":3}`, `handler={"message":"value=8"}` |
+| `call-handler` | null, 5, `{"a":1}` and `"str"` with `ok:true`; the throwing handler `ok:false`; `alive=42` |
+| `controller-parity` | `zoom=1.0>2.0>1.0`, `fullscreen=false/true/true`, archive bytes > 0, `reloadGets` grows, `post=POST a=1&b=2` |
+| `close-loop` | `cycles=15/15 alive=42` |
+| `hover-click` | `pixelIn` red, `pixelOut` grey, `leaves=1`, two clicks at their targets |
+| `keepalive-focus` | `retained=10/10`; both rounds `before > a > b > after > b > a` |
+
+Run it on its own, not in one `flutter test` call with another desktop
+integration file: the second app launch can fail with "The log reader
+stopped unexpectedly".
+
 ## After a run
 
 - Pass: add the run (environment, numbers, log folder) to the record's

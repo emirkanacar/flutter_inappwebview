@@ -15,6 +15,72 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-11 Windows KeepAlive reattach, zoom, and the remaining runtime gates
+
+`flutter_inappwebview_forge/example/integration_test/windows_remaining_diagnostic_test.dart`
+(6 tests, real mouse and keyboard input, a local `HttpServer`). Same
+environment as the
+[feature pass](#2026-12-11-windows-feature-runtime-pass-channel-validation-context-menu-navigation-guard).
+All 6 pass after the fixes below; the feature (9) and lifecycle (4)
+diagnostics still pass.
+
+KeepAlive reattach crashed the app (defect, fixed):
+
+- The first controller call after a KeepAlive WebView was attached again
+  ended in an access violation in `ChannelDelegate::HandleMethodCallGuarded`.
+- Root cause, three parts:
+  1. On reattach, `InAppWebViewManager::createInAppWebView` called
+     `initChannel(textureId)`. The Dart controller of a KeepAlive view keeps
+     the keepAliveId as its view id, so it went on calling the old channel,
+     whose delegate `initChannel` had just destroyed.
+  2. `flutter::MethodChannel` does not unregister its handler when it is
+     destroyed, and the handler captured the delegate's `this`, so any call
+     on a destroyed delegate's channel reached freed memory.
+  3. After a reattach the view sat in `webViews`, so the next `dispose`
+     from Dart destroyed the native WebView instead of returning it to
+     `keepAliveWebViews`; only the first detach retained it.
+- Fix: reattach keeps the keepAliveId channel (no `initChannel`) and records
+  the texture id in `attachedKeepAliveIds`; `dispose` of such a view marks
+  it detached and moves it back to `keepAliveWebViews`; `disposeKeepAlive`
+  drops the record so a later `dispose` destroys an attached view. The
+  `ChannelDelegate` handler captures a shared `alive_` flag that the
+  destructor clears, and answers `NotImplemented` (as an unregistered
+  channel does) once the delegate is gone.
+- Evidence: 10 detach/reattach transfers keep the page (a script marker set
+  only by the first load is still there 10/10), and Tab/Shift+Tab goes
+  button > input a > input b > button and back both before and after the
+  transfers.
+
+`getZoomScale` stayed at 1.0 after `zoomBy` (defect, fixed): it returned a
+value cached by `ZoomFactorChanged`, which was not raised for the
+programmatic change, although the page zoomed (`devicePixelRatio` 1 to 2).
+It now reads `ICoreWebView2Controller::get_ZoomFactor`. Evidence: 1.0, 2.0
+after `zoomBy(2.0)`, 1.0 after `zoomBy(0.5)`.
+
+Passed without changes:
+
+- #2793 typed bridge events: JS-to-Dart, Dart-to-JS, and the JSON handler.
+- PR #2938 `callHandler` replies: `null`, a number, a map and a string reach
+  the page; a throwing handler rejects; the page stays responsive.
+- Controller channel parity: `isInFullscreen` true after a page
+  `requestFullscreen` from a real click and false after `exitFullscreen`;
+  `saveWebArchive` writes MHTML (explicit path and autoname);
+  `reloadFromOrigin` requests the page again with `Cache-Control:
+  no-cache`; `postUrl` sends the form body as a POST.
+- #2896: 15 mount/unmount cycles of a page animating with CSS and
+  `requestAnimationFrame`, then a WebView still answers.
+- PR #2938 hover and click: the hover style is painted while the mouse is
+  over the element and removed after the mouse leaves the WebView
+  (`mouseleave` once); a click right after a fast sweep lands within 3 px of
+  its position (two targets). `matches(':hover')` read through
+  `evaluateJavascript` returns `false` even while the hover style is painted,
+  so the check uses the screen pixel.
+
+Regression: three source checks in
+`flutter_inappwebview_forge_windows/test/runtime_diagnostic_fixes_source_test.dart`.
+
+Not covered: Narrator and NVDA, headless-to-widget transfer on Windows.
+
 ## 2026-12-11 Windows feature runtime pass (channel validation, context menu, navigation guard)
 
 Runtime checks for the Windows records that were waiting for a WebView2 run,

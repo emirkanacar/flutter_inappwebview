@@ -80,7 +80,20 @@ namespace flutter_inappwebview_plugin
     }
     else if (string_equals(methodName, "dispose")) {
       auto id = get_fl_map_value<int64_t>(*arguments, "id");
-      if (map_contains(webViews, (uint64_t)id)) {
+      auto keepAlive = attachedKeepAliveIds.find((uint64_t)id);
+      if (keepAlive != attachedKeepAliveIds.end() && map_contains(webViews, (uint64_t)id)) {
+        // A reattached KeepAlive view goes back to the pool instead of being
+        // destroyed, as on its first detach.
+        auto keepAliveId = keepAlive->second;
+        attachedKeepAliveIds.erase(keepAlive);
+        auto platformView = std::move(webViews.at(id));
+        webViews.erase(id);
+        if (platformView && platformView->view) {
+          platformView->view->markDetachedRetained();
+          keepAliveWebViews.insert_or_assign(keepAliveId, std::move(platformView));
+        }
+      }
+      else if (map_contains(webViews, (uint64_t)id)) {
         auto platformView = webViews.at(id).get();
         if (platformView) {
           platformView->UnregisterMethodCallHandler();
@@ -160,9 +173,13 @@ namespace flutter_inappwebview_plugin
         std::move(webView));
       auto textureId = customPlatformView->texture_id();
       if (customPlatformView->view) {
-        customPlatformView->view->initChannel(textureId, std::nullopt);
+        // The Dart controller of a KeepAlive view uses the keepAliveId as its
+        // view id, so the channel keeps that name. Renaming it to the texture
+        // id destroyed the delegate the Dart side was still calling, and the
+        // next controller call reached freed memory.
         customPlatformView->view->markReattached();
       }
+      attachedKeepAliveIds.insert_or_assign(textureId, keepAliveId.value());
       webViews.insert_or_assign(textureId, std::move(customPlatformView));
       result_->Success(textureId);
       return;
@@ -239,6 +256,11 @@ namespace flutter_inappwebview_plugin
 
   void InAppWebViewManager::disposeKeepAlive(const std::string& keepAliveId)
   {
+    // If the view is attached now, its widget's dispose destroys it instead
+    // of returning it to the pool.
+    for (auto it = attachedKeepAliveIds.begin(); it != attachedKeepAliveIds.end();) {
+      it = string_equals(it->second, keepAliveId) ? attachedKeepAliveIds.erase(it) : std::next(it);
+    }
     if (map_contains(keepAliveWebViews, keepAliveId)) {
       auto platformView = keepAliveWebViews.at(keepAliveId).get();
       if (platformView) {
@@ -311,6 +333,7 @@ namespace flutter_inappwebview_plugin
   {
     debugLog("dealloc InAppWebViewManager");
     webViews.clear();
+    attachedKeepAliveIds.clear();
     keepAliveWebViews.clear();
     windowWebViews.clear();
     UnregisterClass(windowClass_.lpszClassName, nullptr);

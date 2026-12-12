@@ -251,4 +251,42 @@ void main() {
     expect(install, contains('..addHandler(_handle)'));
     expect(install, isNot(contains('_installed')));
   });
+
+  test('a stale channel handler does not reach a destroyed delegate', () {
+    final source = _read('windows/types/channel_delegate.cpp');
+    expect(source, contains('[this, alive = alive_]'));
+    expect(source, contains('if (!*alive) {'));
+    expect(source, contains('*alive_ = false;'));
+  });
+
+  test(
+    'a reattached KeepAlive view keeps its channel and returns to the pool',
+    () {
+      final manager = _read(
+        'windows/in_app_webview/in_app_webview_manager.cpp',
+      );
+      final reattach = manager.substring(
+        manager.indexOf(
+          'if (keepAliveId.has_value() && map_contains(keepAliveWebViews',
+        ),
+        manager.indexOf('auto webViewEnvironment = '),
+      );
+      expect(reattach, isNot(contains('initChannel(textureId')));
+      expect(reattach, contains('attachedKeepAliveIds.insert_or_assign'));
+
+      final dispose = manager.substring(
+        manager.indexOf('string_equals(methodName, "dispose")'),
+        manager.indexOf('string_equals(methodName, "disposeKeepAlive")'),
+      );
+      expect(dispose, contains('attachedKeepAliveIds.find'));
+      expect(dispose, contains('markDetachedRetained()'));
+      expect(dispose, contains('keepAliveWebViews.insert_or_assign'));
+    },
+  );
+
+  test('getZoomScale reads the controller zoom factor', () {
+    final webView = _read('windows/in_app_webview/in_app_webview.cpp');
+    final body = _body(webView, 'double InAppWebView::getZoomScale() const');
+    expect(body, contains('webViewController->get_ZoomFactor(&current)'));
+  });
 }

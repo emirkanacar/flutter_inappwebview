@@ -22,6 +22,10 @@ namespace flutter_inappwebview_plugin
 
     void UnregisterMethodCallHandler() const;
 
+  protected:
+    // Cleared by the destructor; the registered handler checks it.
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+
   private:
     void HandleMethodCallGuarded(
       const flutter::MethodCall<flutter::EncodableValue>& method_call,

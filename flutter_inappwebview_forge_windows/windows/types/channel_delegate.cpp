@@ -20,8 +20,15 @@ namespace flutter_inappwebview_plugin
       &flutter::StandardMethodCodec::GetInstance()
     );
     channel->SetMethodCallHandler(
-      [this](const auto& call, auto result)
+      [this, alive = alive_](const auto& call, auto result)
       {
+        // A handler left registered by a destroyed delegate (MethodChannel
+        // does not unregister on destruction) must not touch freed memory;
+        // answer as an unregistered channel would.
+        if (!*alive) {
+          result->NotImplemented();
+          return;
+        }
         this->HandleMethodCallGuarded(call, std::move(result));
       });
   }
@@ -91,6 +98,7 @@ namespace flutter_inappwebview_plugin
 
   ChannelDelegate::~ChannelDelegate()
   {
+    *alive_ = false;
     messenger = nullptr;
     channel.reset();
   }

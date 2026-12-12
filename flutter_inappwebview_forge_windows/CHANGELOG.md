@@ -1,5 +1,13 @@
 ## Unreleased
 
+- A KeepAlive WebView attached again no longer crashes the application on
+  the next controller call, and it stays retained after later detaches.
+  The reattach renamed the WebView channel to the texture id while the Dart
+  controller kept using the keepAliveId, and a second detach destroyed the
+  native WebView. A channel handler left registered by a destroyed delegate
+  now answers as an unregistered channel instead of reaching freed memory.
+- `getZoomScale` returns the current zoom factor after `zoomBy`; it
+  returned a cached value that `ZoomFactorChanged` did not update.
 - A method call with a missing or wrongly typed argument returns an
   `invalid_arguments` error instead of terminating the application. Plugins
   build without C++ exceptions in `std::get`/`map::at`, so the existing
