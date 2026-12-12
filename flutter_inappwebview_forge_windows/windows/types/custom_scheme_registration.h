@@ -3,7 +3,11 @@
 
 #include <flutter/standard_method_codec.h>
 #include <optional>
+// The SDK header shadows class members in setters (C4458).
+#pragma warning(push)
+#pragma warning(disable : 4458)
 #include <WebView2EnvironmentOptions.h>
+#pragma warning(pop)
 
 namespace flutter_inappwebview_plugin
 {

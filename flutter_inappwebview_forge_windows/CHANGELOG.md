@@ -1,5 +1,11 @@
 ## Unreleased
 
+- The plugin builds without compiler or CMake warnings: member-shadowing
+  names renamed, `std::getenv` replaced with `_dupenv_s`, an explicit status
+  code cast, and no `DEPENDS` on the NuGet restore command (CMP0175). The
+  WebView2 SDK header's own C4458 is suppressed at its include sites.
+- Malformed method-channel calls are logged as errors; the `debugLog` macro
+  dropped the error flag.
 - A KeepAlive WebView attached again no longer crashes the application on
   the next controller call, and it stays retained after later detaches.
   The reattach renamed the WebView channel to the texture id while the Dart

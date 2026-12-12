@@ -734,4 +734,83 @@ void main() {
     skip: _skip,
     timeout: _timeout,
   );
+
+  testWidgets(
+    'Windows headless WebView transferred to a widget',
+    (tester) async {
+      const cycles = 10;
+      final outcomes = <String>[];
+      for (var cycle = 0; cycle < cycles; cycle++) {
+        final created = Completer<InAppWebViewController>();
+        final loaded = Completer<void>();
+        final headless = HeadlessInAppWebView(
+          initialData: InAppWebViewInitialData(
+            data: '<html><body><p id="p">headless</p></body></html>',
+          ),
+          onWebViewCreated: created.complete,
+          onLoadStop: (c, url) {
+            if (!loaded.isCompleted) loaded.complete();
+          },
+        );
+        await headless.run();
+        final headlessController = await created.future.timeout(
+          const Duration(seconds: 20),
+        );
+        await loaded.future.timeout(const Duration(seconds: 20));
+        // A marker only this native WebView has.
+        await headlessController.evaluateJavascript(
+          source: "window.__marker = 'cycle-$cycle';",
+        );
+
+        final widgetCreated = Completer<InAppWebViewController>();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 600,
+                  height: 400,
+                  child: InAppWebView(
+                    key: ValueKey('headless-$cycle'),
+                    headlessWebView: headless,
+                    onWebViewCreated: widgetCreated.complete,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final controller = await widgetCreated.future.timeout(
+          const Duration(seconds: 20),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        final marker = await controller.evaluateJavascript(
+          source: 'window.__marker',
+        );
+        final text = await controller.evaluateJavascript(
+          source: "document.getElementById('p').textContent",
+        );
+        outcomes.add('$cycle:$marker:$text');
+        await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+      final last = await _mount(
+        tester,
+        data: InAppWebViewInitialData(data: '<p>after</p>'),
+      );
+      final alive = await last.evaluateJavascript(source: '40 + 2');
+      await _unmount(tester);
+
+      diag('headless-transfer', {
+        'outcomes': outcomes.join(','),
+        'alive': alive,
+      });
+      expect(outcomes, [
+        for (var i = 0; i < cycles; i++) '$i:cycle-$i:headless',
+      ]);
+      expect(alive, 42);
+    },
+    skip: _skip,
+    timeout: _timeout,
+  );
 }

@@ -77,7 +77,9 @@ namespace flutter_inappwebview_plugin
       errorMessage = method_call.method_name() + ": unexpected native exception";
     }
 
-    debugLog(errorMessage, true);
+    // Parenthesized: the debugLog macro takes one argument and would drop
+    // isError.
+    (debugLog)(errorMessage, true, __FILE__, __LINE__);
     if (!*completed) {
       *completed = true;
       sharedResult->Error("invalid_arguments", errorMessage);

@@ -28,10 +28,10 @@ namespace flutter_inappwebview_plugin
     enableAccessibilityFocus = get_fl_map_value(encodableMap, "enableAccessibilityFocus", enableAccessibilityFocus);
     incognito = get_fl_map_value(encodableMap, "incognito", incognito);
     containerId = get_optional_fl_map_value<std::string>(encodableMap, "containerId");
-    if (auto proxySettings = get_optional_fl_map_value<flutter::EncodableMap>(encodableMap, "proxySettings")) {
-      this->proxySettings = proxySettings;
-      proxyBypassRules = get_optional_fl_map_value<std::vector<std::string>>(*proxySettings, "bypassRules");
-      if (auto proxyRules = get_optional_fl_map_value<flutter::EncodableList>(*proxySettings, "proxyRules")) {
+    if (auto proxySettingsMap = get_optional_fl_map_value<flutter::EncodableMap>(encodableMap, "proxySettings")) {
+      this->proxySettings = proxySettingsMap;
+      proxyBypassRules = get_optional_fl_map_value<std::vector<std::string>>(*proxySettingsMap, "bypassRules");
+      if (auto proxyRules = get_optional_fl_map_value<flutter::EncodableList>(*proxySettingsMap, "proxyRules")) {
         for (const auto& value : proxyRules.value()) {
           auto rule = std::get_if<flutter::EncodableMap>(&value);
           if (rule == nullptr) {

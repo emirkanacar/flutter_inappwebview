@@ -511,6 +511,9 @@ Future<void> clickMouse(int x, int y) async {
 
 /// Screen rectangles (physical pixels) of the visible top-level windows of
 /// other processes, such as WebView2's `<select>` and context-menu popups.
+/// Only Chromium windows (`Chrome_WidgetWin_*`) count, so a notification or
+/// another application's window opening during a check is not taken for a
+/// popup.
 List<({int left, int top, int right, int bottom})> foreignVisibleWindowRects() {
   if (!Platform.isWindows) return const [];
   final w = _Win32.instance;
@@ -523,6 +526,7 @@ List<({int left, int top, int right, int bottom})> foreignVisibleWindowRects() {
         if (w.isWindowVisible(hwnd) != 0 &&
             w.getWindowThreadProcessId(hwnd, pidOut) != 0 &&
             pidOut.value != pid &&
+            _className(w, hwnd).startsWith('Chrome_WidgetWin') &&
             w.getWindowRect(hwnd, rect) != 0)
           (left: rect[0], top: rect[1], right: rect[2], bottom: rect[3]),
     ];

@@ -52,8 +52,8 @@ None open.
 
 | Issues | Plan | Exit criterion |
 | --- | --- | --- |
-| [#2820](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2820), [#2672](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2672) | Reproduce CMake and Windows/Linux warning failures; pin or gate toolchain-specific settings. | Clean debug/release builds on the supported matrix; unsupported toolchains fail with a clear message. |
-| [#2691](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2691) | Stabilize the remaining Windows build-warning and release-artifact path. | Analyze, publish dry-run, release build, and metadata checks pass without package-owned warnings. |
+| [#2820](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2820), [#2672](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2672) | Reproduce CMake and Windows/Linux warning failures; pin or gate toolchain-specific settings. Windows debug/release builds are warning-free with Visual Studio 2026 ([2026-12-12](known-issues.md#2026-12-12-windows-build-warnings-2820-2672-2691)); Visual Studio 2022 and Linux remain. | Clean debug/release builds on the supported matrix; unsupported toolchains fail with a clear message. |
+| [#2691](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2691) | Stabilize the remaining Windows build-warning and release-artifact path. Package-owned compiler and CMake warnings fixed ([2026-12-12](known-issues.md#2026-12-12-windows-build-warnings-2820-2672-2691)); publish dry-run and release artifact checks from a clean tree remain. | Analyze, publish dry-run, release build, and metadata checks pass without package-owned warnings. |
 | [#2788](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2788), [#2695](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2695), [#2686](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2686) | Triage vague initialization, warning, network, Safari, and packaging reports. | A reproducible command, environment, and stack trace, or a host-specific classification. |
 
 ### P2: API decisions

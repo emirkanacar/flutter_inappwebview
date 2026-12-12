@@ -1,6 +1,6 @@
 # Runtime Validation Pending
 
-Last reviewed: 2026-12-11
+Last reviewed: 2026-12-12
 
 Records whose local implementation or mitigation is complete but whose target
 device, provider, browser, native runtime, or release artifact has not been
@@ -76,7 +76,7 @@ Short status only; the full device logs are in `known-issues.md`.
 | #2856 | Dart payload tests. | Android API/provider matrix. |
 | #2839 | Visual Studio 2026 (MSVC 19.52, SDK 10.0.26100): example and consuming app, clean and incremental debug/profile/release builds, Windows diagnostics pass ([details](known-issues.md#2026-12-10-windows-runtime-diagnostics-2778-2789-2875-2884)). | Visual Studio 2022 build of the example and a consuming app. |
 | #2878 | A16 without the `TextInput.show` workaround: keyboard returns; Samsung SM-S931B Android 17 the same. | Android 10, non-Samsung OEMs. |
-| Lifecycle wave (Android 1.0.53, iOS 2.1.31, desktop/Web ownership) | iOS Simulator and physical iOS 100 cycles plus 50 KeepAlive / 50 headless transfers; API 35 emulator and physical API 36 the same; Samsung SM-S931B Android 17 transfers, fullscreen, and IME pass; Web headless transfer in JS and Wasm builds ([details](known-issues.md#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)); macOS 27 50 KeepAlive / 50 headless transfers ([details](known-issues.md#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)). | Android renderer loss/provider, physical iOS keyboard/scene/popup, Linux target runs; Windows headless-to-widget transfer. Windows lifecycle diagnostics and 10 KeepAlive transfers passed on 2026-12-11 after a reattach fix ([details](known-issues.md#2026-12-11-windows-keepalive-reattach-zoom-and-the-remaining-runtime-gates)). |
+| Lifecycle wave (Android 1.0.53, iOS 2.1.31, desktop/Web ownership) | iOS Simulator and physical iOS 100 cycles plus 50 KeepAlive / 50 headless transfers; API 35 emulator and physical API 36 the same; Samsung SM-S931B Android 17 transfers, fullscreen, and IME pass; Web headless transfer in JS and Wasm builds ([details](known-issues.md#2026-12-06-web-browser-runtime-in-js-and-wasm-builds-2811-2793-2955)); macOS 27 50 KeepAlive / 50 headless transfers ([details](known-issues.md#2026-12-06-macos-27-runtime-pass-2654-2793-2948-2952-2932)). | Android renderer loss/provider, physical iOS keyboard/scene/popup, Linux target runs. Windows lifecycle diagnostics and 10 KeepAlive transfers passed on 2026-12-11 after a reattach fix, and 10 headless-to-widget transfers on 2026-12-12 ([details](known-issues.md#2026-12-12-full-windows-diagnostics-run-and-headless-transfer)) ([details](known-issues.md#2026-12-11-windows-keepalive-reattach-zoom-and-the-remaining-runtime-gates)). |
 
 ### PR-only records
 

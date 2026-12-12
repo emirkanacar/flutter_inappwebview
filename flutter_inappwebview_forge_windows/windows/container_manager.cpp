@@ -27,9 +27,17 @@ bool ContainerManager::isSafeContainerId(const std::string& containerId) {
 }
 
 std::filesystem::path ContainerManager::rootFolder() {
-  const char* localAppData = std::getenv("LOCALAPPDATA");
-  const auto base = localAppData != nullptr ? std::filesystem::path(localAppData)
-                                            : std::filesystem::temp_directory_path();
+  // _dupenv_s instead of std::getenv, which MSVC deprecates (C4996).
+  char* localAppData = nullptr;
+  size_t length = 0;
+  std::filesystem::path base;
+  if (_dupenv_s(&localAppData, &length, "LOCALAPPDATA") == 0 && localAppData != nullptr) {
+    base = std::filesystem::path(localAppData);
+  }
+  else {
+    base = std::filesystem::temp_directory_path();
+  }
+  free(localAppData);
   return base / "flutter_inappwebview_forge" / "containers";
 }
 

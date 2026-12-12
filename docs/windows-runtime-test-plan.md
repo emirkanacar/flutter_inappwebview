@@ -219,7 +219,7 @@ records (real input; keep the desktop idle):
 fvm flutter test integration_test/windows_remaining_diagnostic_test.dart -d windows --dart-define=RUN_WINDOWS_DIAGNOSTICS=true
 ```
 
-Pass: `All tests passed!` (6 tests) and these `WINDOWS_DIAG` lines:
+Pass: `All tests passed!` (7 tests) and these `WINDOWS_DIAG` lines:
 
 | Line | Pass value |
 | --- | --- |
@@ -229,6 +229,7 @@ Pass: `All tests passed!` (6 tests) and these `WINDOWS_DIAG` lines:
 | `close-loop` | `cycles=15/15 alive=42` |
 | `hover-click` | `pixelIn` red, `pixelOut` grey, `leaves=1`, two clicks at their targets |
 | `keepalive-focus` | `retained=10/10`; both rounds `before > a > b > after > b > a` |
+| `headless-transfer` | `0:cycle-0:headless` through `9:cycle-9:headless`, `alive=42` |
 
 Run it on its own, not in one `flutter test` call with another desktop
 integration file: the second app launch can fail with "The log reader

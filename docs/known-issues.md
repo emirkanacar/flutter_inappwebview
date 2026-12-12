@@ -15,6 +15,65 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-12 Full Windows diagnostics run and headless transfer
+
+`tool/run_windows_diagnostics.ps1` with the build-warning changes in the
+tree (Windows 11 Pro 10.0.26300, WebView2 158.0.4370.61, Visual Studio 2026
+/ MSVC 14.52, Flutter 3.44.8): `pub get`, debug and release builds, all
+seven `windows_*_diagnostic_test.dart` files, the app-quit build and five
+app-quit runs (exit 0, loaded 4/4), and 0 Application Error events.
+
+- The feature test failed once: the context-menu check counted one new
+  visible window of another process (`initialPopups=1/0`) while no
+  context-menu event fired (`hitsWhileInitiallyDisabled=0`). Two reruns
+  gave `0/0`. `foreignVisibleWindowRects` now counts only Chromium windows
+  (`Chrome_WidgetWin_*`), so a notification or another application's window
+  is not taken for a popup; the context-menu and `<select>` popup checks
+  still detect WebView2's popups. Every other step passed in the same run.
+- Headless-to-widget transfer (new test in
+  `windows_remaining_diagnostic_test.dart`): 10 cycles of a running
+  `HeadlessInAppWebView` passed to `InAppWebView(headlessWebView: ...)`; a
+  marker set through the headless controller is read through the widget
+  controller each time (10/10), and a new WebView works afterwards.
+
+## 2026-12-12 Windows build warnings (#2820, #2672, #2691)
+
+Clean debug and release builds of `flutter_inappwebview_forge/example`
+(Visual Studio 2026 / MSVC 14.52, CMake 4, WebView2 SDK from NuGet, Flutter
+3.44.8) reported these warnings; after the changes both builds report none:
+
+- CMake CMP0175 (`CMakeLists.txt:32`): `add_custom_command(TARGET ...)`
+  for the NuGet restore had a `DEPENDS` argument, which that form ignores.
+  Removed; the command runs as before.
+- C4002 (`types/channel_delegate.cpp`): `debugLog(errorMessage, true)`
+  passed two arguments to the one-argument `debugLog` macro, so the
+  `invalid_arguments` log was not marked as an error. The call now uses
+  `(debugLog)(...)` with `isError` set.
+- C4458 (member shadowed): `id` parameters of the web notification and
+  print job controller registry, `settings` of `printCurrentPage` and
+  `createPdf`, a structured-binding `id` in the dispose loop, and a local
+  `proxySettings` in `InAppWebViewSettings` were renamed. The SDK's own
+  `WebView2EnvironmentOptions.h` shadows members in its setters; its three
+  include sites wrap it in `#pragma warning(push/disable : 4458/pop)`.
+- C4244 (`types/web_resource_response.cpp`): the 64-bit status code is
+  cast to `int` explicitly.
+- C4996 (`container_manager.cpp`): `std::getenv` replaced with `_dupenv_s`.
+
+MSB8028 ("intermediate directory contains files shared from another
+project") appeared only in incremental builds after the same build folder
+had been built through another path (a `subst` drive); a clean build in one
+path does not report it, so it is not package-owned.
+
+Evidence: clean debug and release builds without warnings; the feature (9)
+and remaining (6) Windows diagnostics pass after the change; two source
+checks in `flutter_inappwebview_forge_windows/test/runtime_diagnostic_fixes_source_test.dart`.
+`flutter pub publish --dry-run` for the Windows package reports only the
+uncommitted files and the repository's `pubspec_overrides.yaml` hint.
+
+Remaining: Visual Studio 2022 and Linux builds (#2820, #2672), and the
+example's `depend_on_referenced_packages` info in
+`flutter_inappwebview_forge_windows/example/lib/main.dart`.
+
 ## 2026-12-11 Windows KeepAlive reattach, zoom, and the remaining runtime gates
 
 `flutter_inappwebview_forge/example/integration_test/windows_remaining_diagnostic_test.dart`

@@ -1,4 +1,8 @@
+// The SDK header shadows class members in setters (C4458).
+#pragma warning(push)
+#pragma warning(disable : 4458)
 #include <WebView2EnvironmentOptions.h>
+#pragma warning(pop)
 #include <wil/wrl.h>
 
 #include "../utils/log.h"

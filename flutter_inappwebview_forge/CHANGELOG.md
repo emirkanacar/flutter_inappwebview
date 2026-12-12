@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Windows: the plugin builds without compiler or CMake warnings ([#2691](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2691)).
 - Windows: a reattached `InAppWebViewKeepAlive` WebView no longer crashes on the next controller call and stays retained after later detaches; `getZoomScale` reports the zoom after `zoomBy`.
 - Windows: malformed method-channel arguments return `invalid_arguments` instead of crashing; `disableContextMenu` is honored with a `ContextMenu`; `InAppWebViewNavigationGuard` sees link activations and `tel:`/app-scheme launches. `InAppWebViewCrashRecovery` restores only the URL on Windows (no scroll events).
 - Windows: clicks no longer blur the page, so blur-dismissed menu items (Google Sheets, MUI) can be clicked ([#2642](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2642)).

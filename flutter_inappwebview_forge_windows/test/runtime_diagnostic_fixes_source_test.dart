@@ -289,4 +289,24 @@ void main() {
     final body = _body(webView, 'double InAppWebView::getZoomScale() const');
     expect(body, contains('webViewController->get_ZoomFactor(&current)'));
   });
+
+  test('the channel guard logs its error with isError set', () {
+    // debugLog is a one-argument macro; a second argument was dropped (C4002).
+    final source = _read('windows/types/channel_delegate.cpp');
+    expect(
+      source,
+      contains('(debugLog)(errorMessage, true, __FILE__, __LINE__);'),
+    );
+    expect(source, isNot(contains('debugLog(errorMessage, true);')));
+  });
+
+  test('the NuGet restore command has no DEPENDS in its TARGET form', () {
+    // CMP0175: DEPENDS is not valid with add_custom_command(TARGET ...).
+    final cmake = _read('windows/CMakeLists.txt');
+    final restore = cmake.substring(
+      cmake.indexOf('TARGET \${PROJECT_NAME}_DEPS PRE_BUILD'),
+      cmake.indexOf('# Any new source files'),
+    );
+    expect(restore, isNot(contains('DEPENDS')));
+  });
 }
