@@ -2,8 +2,8 @@
 
 ## Prerequisites
 
-- Flutter `3.44.8`, selected by `.fvmrc`, with Dart `3.12.2`. Published package compatibility starts at Flutter `>=3.41.0` for the root, iOS, and macOS packages and `>=3.32.0` for the others.
-- FVM or an equivalent Flutter installation available as `fvm flutter`.
+- Flutter `3.50.3` (Dart `3.14.3`), pinned in `.fvmrc` and used by CI. Published package compatibility starts at Flutter `>=3.41.0` for the root, iOS, and macOS packages and `>=3.32.0` for the others.
+- FVM is optional. With FVM, `fvm use` picks up `.fvmrc` and the commands below run as `fvm flutter ...`; without it, install Flutter 3.50.3 and run the same commands with plain `flutter`. The `package.json` scripts call `.fvm/flutter_sdk/bin/flutter` and need FVM.
 - Xcode for iOS/macOS builds and Swift package checks.
 - Android SDK, JDK 17, Gradle/AGP tooling, and a WebView-capable Android device or emulator.
 - Visual Studio/WebView2 SDK for Windows native builds.
@@ -55,6 +55,21 @@ it is missing so `/api/index.html` resolves in the local preview.
 and must not be committed. Deprecated public names belong in the affected
 package changelog and in `documentation/deprecated-api.md`; the engineering
 sequence is `docs/deprecated-api-migration-plan.md`.
+
+To generate only the API reference, run `npm run docs:api:site`. It writes
+`documentation/public/api/` with the FVM Dart binary when present, otherwise
+`dart` on `PATH`; set `DART_BIN` to override it, and `FLUTTER_ROOT` when the
+Flutter SDK is outside FVM.
+
+GitHub Actions publishes the site to GitHub Pages from `master`. To deploy to
+Cloudflare Pages instead, build on an image that has a Dart SDK and upload the
+VitePress output (it must contain both `index.html` and `api/index.html`):
+
+```sh
+npm run docs:site:build
+npx wrangler pages deploy documentation/.vitepress/dist \
+  --project-name=YOUR_PAGES_PROJECT
+```
 
 ## Test ladder
 

@@ -1,8 +1,14 @@
-# flutter_inappwebview_forge_example
+# flutter_inappwebview_forge example
 
-Demonstrates how to use the flutter_inappwebview_forge plugin.
+A demo app for `flutter_inappwebview_forge`: inline and headless WebViews,
+`InAppBrowser`, the JavaScript bridge, cookies, and the helper classes. It
+also holds the cross-platform integration tests.
 
-## Getting Started
+```sh
+flutter pub get
+flutter run    # pick a device: -d android, ios, macos, windows, linux, chrome
+flutter test integration_test -d <device>
+```
 
-For help getting started with Flutter, view our online
-[documentation](https://flutter.io/).
+The tests load local pages from `test_assets/`. More commands are in
+[`docs/development.md`](../../docs/development.md).

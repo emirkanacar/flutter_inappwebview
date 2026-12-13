@@ -1,16 +1,11 @@
-# flutter_inappwebview_forge_macos_example
+# flutter_inappwebview_forge_macos example
 
-Demonstrates how to use the flutter_inappwebview_forge_macos plugin.
+A test app for the macOS implementation. It runs this package's integration
+tests on a real macOS target. For a demo of the plugin, use
+[`flutter_inappwebview_forge/example`](../../flutter_inappwebview_forge/example/).
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter pub get
+flutter run -d macos
+flutter test integration_test -d macos
+```

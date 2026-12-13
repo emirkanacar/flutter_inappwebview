@@ -47,43 +47,33 @@ export default defineConfig({
     ],
     sidebar: [
       {
-        text: 'Overview',
+        text: 'Guide',
         items: [
-          { text: 'Documentation home', link: '/' },
           { text: 'Getting started', link: '/getting-started' },
-          { text: 'Inline WebView', link: '/in-app-webview' },
-          { text: 'Deprecated APIs', link: '/deprecated-api' },
-        ],
-      },
-      {
-        text: 'Build with WebView',
-        items: [
-          { text: 'Preload and reuse', link: '/preload-and-reuse' },
-          { text: 'Examples and recipes', link: '/examples' },
+          { text: 'Using InAppWebView', link: '/in-app-webview' },
+          { text: 'Examples', link: '/examples' },
           { text: 'Feature guide', link: '/features' },
           {
             text: 'Lifecycle and performance',
             link: '/lifecycle-and-performance',
           },
+          { text: 'Preload and reuse', link: '/preload-and-reuse' },
           { text: 'Platform guide', link: '/platforms' },
+          { text: 'Troubleshooting', link: '/troubleshooting' },
         ],
       },
       {
         text: 'Reference',
         items: [
           { text: 'API reference', link: '/api/index.html', target: '_self' },
-          { text: 'Changelog', link: '/changelog' },
           {
-            text: 'Migration and upstream',
+            text: 'Migrating from flutter_inappwebview',
             link: '/migration-from-upstream',
           },
           { text: 'Deprecated APIs', link: '/deprecated-api' },
-          { text: 'Troubleshooting', link: '/troubleshooting' },
+          { text: 'Changelog', link: '/changelog' },
+          { text: 'Contributing', link: '/contributing' },
         ],
-      },
-      {
-        text: 'Project',
-        items: [{ text: 'Contributing', link: '/contributing' }],
       },
     ],
     search: {

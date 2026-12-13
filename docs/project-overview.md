@@ -25,6 +25,9 @@ The root package owns public Dart widgets, controllers, settings, browser APIs, 
 
 ## Package responsibilities
 
+Development and CI use Flutter 3.50.3 (`.fvmrc`). The minimums below are the
+published `pubspec.yaml` constraints.
+
 | Package | Native/runtime technology | Current version | Minimum Flutter | Main boundary |
 | --- | --- | ---: | --- | --- |
 | `flutter_inappwebview_forge` | Shared Dart API and example | 2.1.80 | 3.41.0 | Public controllers, widgets, settings, callbacks |

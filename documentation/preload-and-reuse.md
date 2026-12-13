@@ -1,105 +1,78 @@
 # Preload and reuse
 
-Opening a WebView can require provider startup, native view creation, bridge
-registration, initial scripts, and the first navigation. If the destination
-route is known in advance, start that work before the route is displayed.
+If you know which page a route will show, `InAppWebViewPreloader` creates the
+native WebView and starts loading the page before the route opens. The route
+then takes over that same WebView instead of creating a new one.
 
-## Recommended flow
-
-Create the preloader outside `build()`, prewarm it before navigation, and pass
-the same object to the inline WebView:
+## Usage
 
 ```dart
-class BrowserCoordinator {
-  BrowserCoordinator()
-    : preloader = InAppWebViewPreloader(
-        headlessWebView: HeadlessInAppWebView(
-          initialUrlRequest: URLRequest(
-            url: WebUri('https://example.com'),
-          ),
-        ),
-      );
+class DashboardLauncher {
+  final preloader = InAppWebViewPreloader(
+    headlessWebView: HeadlessInAppWebView(
+      initialUrlRequest: URLRequest(
+        url: WebUri('https://example.com/dashboard'),
+      ),
+    ),
+  );
 
-  final InAppWebViewPreloader preloader;
-
+  // Call early, for example when the previous screen appears.
   Future<void> prepare() => preloader.prewarm();
 
   Future<void> dispose() => preloader.dispose();
 }
 ```
 
-Then use it in the destination route:
+In the destination route:
 
 ```dart
 InAppWebView(
-  preloader: browserCoordinator.preloader,
+  preloader: launcher.preloader,
   onWebViewCreated: (controller) {
-    // This is the controller for the transferred native WebView.
+    // Controller of the preloaded WebView.
   },
 )
 ```
 
-## Important ownership rules
+## Rules
 
-- Keep the `InAppWebViewPreloader` alive until the inline WebView has taken
-  ownership.
-- Do not construct a second `InAppWebViewKeepAlive` for the same handoff.
-- Do not call `dispose()` while the route still uses the WebView.
-- Dispose the preloader when the application no longer needs the retained
-  native WebView.
-- `prewarm()` starts navigation but does not wait for `onLoadStop`.
-- A failed prewarm can be retried; concurrent calls are coalesced.
+- Keep the preloader alive until the route has shown the WebView, and do not
+  dispose it while the route still uses it.
+- Do not also pass an `InAppWebViewKeepAlive` for the same WebView.
+- `prewarm()` starts the load; it does not wait for `onLoadStop`. Calling it
+  again while it runs is safe, and a failed prewarm can be retried.
+- Call `dispose()` when the app no longer needs the WebView.
 
-## When not to prewarm
+## When not to preload
 
-Prewarming consumes memory and may start network work before the user opens
-the screen. Avoid it when:
+A preloaded WebView uses memory and network before the user asks for it. Skip
+it when the page is rarely opened, the URL is not known yet, or the page shows
+user data that should not be loaded early.
 
-- the destination is rarely opened;
-- the URL or profile is not known yet;
-- the page contains user-specific data that should not be prepared early;
-- the device is under a strict memory budget.
+Measure on a real device: time from route push to a usable page, and memory,
+with and without the preloader.
 
-For those cases, use a normal inline WebView and keep a stable
-`InAppWebViewKeepAlive` only across temporary widget detaches.
+## Android: warm the profile first
 
-## Measuring the benefit
-
-Compare the same release/profile build with and without prewarming. Measure:
-
-1. time from route push to first usable WebView frame;
-2. time to the target page's readiness signal;
-3. memory before and after prewarm;
-4. duplicate navigation or callback counts;
-5. behavior after repeated attach, detach, and dispose cycles.
-
-Prewarming is an optimization, not a guarantee that the page is fully loaded
-when the route appears.
-
-## Profile warmup before prewarm
-
-When the headless WebView uses a named Android profile, warm DNS/TLS and
-optional prefetch before `prewarm()`:
+With a named Android profile (`containerId`), you can also open the
+connection before `prewarm()`:
 
 ```dart
-const profileId = 'dashboard-profile';
+const profile = 'dashboard';
 const url = 'https://example.com/dashboard';
 
-final containers = ContainerController.instance();
-
 if (await WebViewFeature.isFeatureSupported(WebViewFeature.PRECONNECT)) {
-  await containers.preconnect(containerId: profileId, url: url);
+  await ContainerController.instance().preconnect(
+    containerId: profile,
+    url: url,
+  );
 }
 
 final preloader = InAppWebViewPreloader(
   headlessWebView: HeadlessInAppWebView(
-    initialSettings: InAppWebViewSettings(containerId: profileId),
+    initialSettings: InAppWebViewSettings(containerId: profile),
     initialUrlRequest: URLRequest(url: WebUri(url)),
   ),
 );
-
 await preloader.prewarm();
 ```
-
-Profile headers, prefetch, and preconnect are no-ops when the installed WebView
-provider does not advertise the corresponding `WebViewFeature`.

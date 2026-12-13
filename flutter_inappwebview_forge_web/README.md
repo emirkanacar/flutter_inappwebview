@@ -1,18 +1,17 @@
 # flutter_inappwebview_forge_web
 
-The Web Platform [iframe](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/iframe)
-implementation of [`flutter_inappwebview_forge`](https://pub.dev/packages/flutter_inappwebview_forge).
+The Web (`<iframe>`) implementation of
+[`flutter_inappwebview_forge`](https://pub.dev/packages/flutter_inappwebview_forge).
 
-## Usage
+You do not need to add this package to `pubspec.yaml`. Depend on
+[`flutter_inappwebview_forge`](https://pub.dev/packages/flutter_inappwebview_forge)
+and this implementation is included automatically. Add it only if you import
+its platform-specific APIs directly.
 
-This package is [endorsed](https://flutter.dev/docs/development/packages-and-plugins/developing-packages#endorsed-federated-plugin),
-which means you can simply use `flutter_inappwebview_forge`
-normally. This package will be automatically included in your app when you do,
-so you do not need to add it to your `pubspec.yaml`.
+## Notes
 
-However, if you `import` this package to use any of its APIs directly, you
-should add it to your `pubspec.yaml` as usual.
-
-The implementation uses `package:web` and `dart:js_interop`, so consuming apps
-can compile with `flutter build web --wasm`. `InAppLocalhostServer` is still
-unsupported on web.
+- Add the support script to `web/index.html`; see
+  [Getting started](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/getting-started.md#web).
+- Builds with `flutter build web --wasm`.
+- Cross-origin pages cannot be read or scripted, and `InAppLocalhostServer`
+  is not available.

@@ -1,10 +1,7 @@
 # Changelog
 
-This page highlights the changes most relevant to application developers. The
-complete, release-by-release record remains in the package source:
-
-- [Complete package changelog](https://github.com/emirkanacar/flutter_inappwebview/blob/master/flutter_inappwebview_forge/CHANGELOG.md)
-- [Platform package changelogs](https://github.com/emirkanacar/flutter_inappwebview/tree/master)
+Highlights for app developers. Every change is listed in the
+[package changelog](https://github.com/emirkanacar/flutter_inappwebview/blob/master/flutter_inappwebview_forge/CHANGELOG.md).
 
 ## 2.1.80 - 2026-11-14
 
@@ -142,16 +139,7 @@ complete, release-by-release record remains in the package source:
 - Added the additive `InAppWebViewController.bridgeEvents` helper while
   preserving existing JavaScript handler behavior.
 
-## Release policy
+## Compatibility
 
-Public Dart APIs and MethodChannel contracts are kept compatible whenever
-possible. Deprecated APIs remain in the public surface during the
-compatibility window and are listed by name in each affected changelog and in
-[Deprecated APIs](deprecated-api.md). Removal requires an intentional
-major-version decision; the sequence is
-[Deprecated API migration plan](https://github.com/emirkanacar/flutter_inappwebview/blob/master/docs/deprecated-api-migration-plan.md).
-Runtime validation notes are recorded separately in the repository
-engineering docs.
-
-For the upstream history and original project context, see
-[Migration and upstream relationship](migration-from-upstream.md).
+Deprecated APIs keep working until a major version removes them; see
+[Deprecated APIs](deprecated-api.md).

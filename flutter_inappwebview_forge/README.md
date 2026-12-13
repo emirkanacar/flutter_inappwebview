@@ -1,63 +1,51 @@
 # flutter_inappwebview_forge
 
-A Flutter plugin for inline WebViews, headless WebViews, and in-app browser
-windows on Android, iOS, macOS, Windows, Linux, and Web.
-
-This package is a maintained fork of
-[Flutter InAppWebView](https://github.com/pichillilorenzo/flutter_inappwebview).
-The Dart widget and controller model stays familiar while Forge owns the
-package names, native implementations, and releases.
+A Flutter WebView plugin for Android, iOS, macOS, Windows, Linux, and Web: inline
+WebViews, headless WebViews, and in-app browser windows.
 
 ## Features
 
-- One Dart API across Android WebView, iOS/macOS `WKWebView`, Windows WebView2,
-  Linux WPE WebKit, and Web iframes
+- One Dart API over Android WebView, `WKWebView` (iOS, macOS), WebView2
+  (Windows), WPE WebKit (Linux), and an iframe (Web)
 - `InAppWebView`, `HeadlessInAppWebView`, and `InAppBrowser`
-- Opt-in `InAppWebViewPreloader` for starting a page before a route is shown
-- JavaScript handlers, user scripts, cookies, storage, and localhost serving
-- Keep-alive, headless transfer, and idempotent disposal
-- Runtime support checks for platform-specific features
+- JavaScript bridge, user scripts, cookies, storage, downloads, and a
+  localhost server
+- Keep a WebView alive across routes, or preload it before the route opens
+- Helpers for page readiness, JavaScript errors, crash recovery, network
+  activity, navigation rules, and auto height
 
 ## Requirements
 
-- Dart SDK `^3.8.0`
-- Flutter `>=3.41.0`
-- Android `minSdkVersion >= 24`
-- iOS 15.0+
-- macOS 10.14+
-- Windows with the WebView2 runtime
-- Linux with WPE WebKit 2.0 development packages
+| Target | Minimum |
+| --- | --- |
+| Flutter / Dart | Flutter 3.41, Dart 3.8 (tested on Flutter 3.50) |
+| Android | API 24, AGP 7.3 (apps that need API 19-23: stay on 2.1.76) |
+| iOS | 15.0, Xcode 15 |
+| macOS | 10.14, Xcode 15 |
+| Windows | WebView2 runtime; NuGet CLI on `PATH` to build |
+| Linux | WPE WebKit development packages |
+| Web | The support script in `web/index.html` |
 
-iOS and macOS need Flutter 3.41.0 or newer: their Swift Package Manager
-manifests depend on the `FlutterFramework` package, which Flutter creates from
-3.41.0. Apps on Flutter 3.38-3.40 should stay on the previous plugin
-versions.
+Setup for each platform is in
+[Getting started](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/getting-started.md#platform-setup).
 
-## Installation
+## Install
 
 ```yaml
 dependencies:
   flutter_inappwebview_forge: ^2.1.80
 ```
 
-```sh
-flutter pub get
-```
-
 ```dart
 import 'package:flutter_inappwebview_forge/flutter_inappwebview_forge.dart';
 ```
 
-Endorsed platform packages (`android`, `ios`, `macos`, `windows`, `linux`,
-`web`) are included automatically. Do not depend on both
+The platform packages are added automatically. Do not use
 `flutter_inappwebview` and `flutter_inappwebview_forge` in the same app.
 
 ## Quick start
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview_forge/flutter_inappwebview_forge.dart';
-
 class BrowserPage extends StatefulWidget {
   const BrowserPage({super.key});
 
@@ -73,15 +61,9 @@ class _BrowserPageState extends State<BrowserPage> {
     return Scaffold(
       body: SafeArea(
         child: InAppWebView(
-          initialUrlRequest: URLRequest(
-            url: WebUri('https://example.com'),
-          ),
-          onWebViewCreated: (controller) {
-            _controller = controller;
-          },
-          onLoadStop: (controller, url) {
-            debugPrint('Loaded: $url');
-          },
+          initialUrlRequest: URLRequest(url: WebUri('https://example.com')),
+          onWebViewCreated: (controller) => _controller = controller,
+          onLoadStop: (controller, url) => debugPrint('Loaded: $url'),
         ),
       ),
     );
@@ -89,66 +71,34 @@ class _BrowserPageState extends State<BrowserPage> {
 }
 ```
 
-Keep the controller in `State`, not in `build()`. Do not call `loadUrl`,
-`goBack`, or `evaluateJavascript` before `onWebViewCreated`.
+Keep the controller in `State`, and call it only after `onWebViewCreated`.
 
-Android apps need `android.permission.INTERNET`. iOS HTTP pages need a scoped
-ATS exception rather than disabling ATS globally. See the
-[getting started guide](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/getting-started.md)
-for platform setup.
+## Migrating from flutter_inappwebview
 
-## Preload a known page
-
-```dart
-final preloader = InAppWebViewPreloader(
-  headlessWebView: HeadlessInAppWebView(
-    initialUrlRequest: URLRequest(
-      url: WebUri('https://example.com'),
-    ),
-  ),
-);
-
-await preloader.prewarm();
-
-InAppWebView(
-  preloader: preloader,
-  onWebViewCreated: (controller) {
-    // This controller owns the transferred native WebView.
-  },
-);
-```
-
-Keep the preloader alive until the inline WebView takes ownership.
+Change the dependency and the import; class names stay the same. See the
+[migration guide](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/migration-from-upstream.md).
 
 ## Documentation
 
 - [Getting started](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/getting-started.md)
-- [Deprecated APIs](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/deprecated-api.md)
+- [Using InAppWebView](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/in-app-webview.md)
 - [Examples](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/examples.md)
+- [Feature guide](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/features.md)
+- [Lifecycle and performance](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/lifecycle-and-performance.md)
 - [Preload and reuse](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/preload-and-reuse.md)
 - [Platform guide](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/platforms.md)
-- [Migration from upstream](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/migration-from-upstream.md)
+- [Troubleshooting](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/troubleshooting.md)
+- [Migrating from flutter_inappwebview](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/migration-from-upstream.md)
+- [Deprecated APIs](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/deprecated-api.md)
+- [API reference](https://pub.dev/documentation/flutter_inappwebview_forge/latest/)
 - [Changelog](CHANGELOG.md)
-- [API reference](https://emirkanacar.github.io/flutter_inappwebview/api/)
-- [Repository](https://github.com/emirkanacar/flutter_inappwebview)
 
-## Migration from `flutter_inappwebview`
+Report bugs in the
+[issue tracker](https://github.com/emirkanacar/flutter_inappwebview/issues).
 
-```yaml
-dependencies:
-  flutter_inappwebview_forge: ^2.1.80
-```
+## License
 
-```dart
-import 'package:flutter_inappwebview_forge/flutter_inappwebview_forge.dart';
-```
-
-`InAppWebView` and `InAppWebViewController` keep the same names. The Android
-namespace is `com.emirkanacar.flutter_inappwebview_forge_android`.
-
-## Attribution and license
-
-Originally created and maintained by Lorenzo Pichilli with contributions from
-the open-source community. This fork is maintained by Emirkan Acar.
-
-Distributed under the [Apache License 2.0](LICENSE).
+A fork of [Flutter InAppWebView](https://github.com/pichillilorenzo/flutter_inappwebview),
+created by Lorenzo Pichilli and its contributors, maintained by Emirkan Acar.
+Apache License 2.0; see [LICENSE](LICENSE) and
+[ATTRIBUTION.md](https://github.com/emirkanacar/flutter_inappwebview/blob/master/ATTRIBUTION.md).
