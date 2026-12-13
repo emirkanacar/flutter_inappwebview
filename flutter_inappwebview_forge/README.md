@@ -73,6 +73,35 @@ class _BrowserPageState extends State<BrowserPage> {
 
 Keep the controller in `State`, and call it only after `onWebViewCreated`.
 
+## Which API do I need?
+
+| Need | API |
+| --- | --- |
+| Embed a page in a screen | `InAppWebView` |
+| Open a page in its own native browser window | `InAppBrowser` |
+| Run a WebView with no UI | `HeadlessInAppWebView` |
+| Read and write cookies | `CookieManager` |
+| Clear site data, cache, or storage | `WebStorageManager`, `ContainerController` |
+| Keep separate logins (work and personal) | `containerId` + `ContainerController` |
+| Download files natively | `onDownloadStarting` + `DownloadJobController` |
+| Add items to the context menu | `ContextMenu` |
+| Mute a page | `setAudioMuted` |
+| Serve bundled files over `http://localhost` | `InAppLocalhostServer` |
+| Sign in through an external provider | `WebAuthenticationSession` |
+| Know when a single-page app has finished loading | `PageSettledObserver` |
+| Report uncaught JavaScript errors | `JavaScriptErrorObserver` |
+| Recover after the renderer crashes | `InAppWebViewCrashRecovery` |
+| Report failed or slow `fetch`/XHR requests | `NetworkActivityObserver` |
+| Allow, block, or open links externally | `InAppWebViewNavigationGuard` |
+| Size a WebView to its content inside a list | `InAppWebViewAutoHeight` |
+| Keep a WebView across routes, or preload it | [Lifecycle and performance](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/lifecycle-and-performance.md) |
+
+Support differs by platform. Check `isClassSupported()`,
+`isMethodSupported(...)`, or `isPropertySupported(...)` before showing a
+platform-specific action. Each row is explained in the
+[Feature guide](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/features.md); single-platform APIs are in the
+[Platform guide](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/platforms.md).
+
 ## Migrating from flutter_inappwebview
 
 Change the dependency and the import; class names stay the same. See the
