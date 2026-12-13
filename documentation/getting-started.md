@@ -1,53 +1,27 @@
 # Getting started
 
-## Requirements
-
-- Dart SDK `^3.8.0`
-- Flutter `>=3.41.0`
-- Android `minSdkVersion >= 24`
-- iOS 15.0 or newer
-- macOS 10.14 or newer
-- Windows with the WebView2 runtime and NuGet tooling
-- Linux with WPE WebKit 2.0 development packages
-
-Use the platform requirements in [Platform guide](platforms.md) before
-building a release application.
-
-## WebView or browser?
-
-An embedded WebView displays web content inside your application. It is not a
-complete browser: tabs, extensions, browser history UI, developer tools, and
-some security or storage controls are application responsibilities. If the
-application needs a browser-like experience, define those responsibilities
-explicitly and test them on every target platform.
-
 ## Install
-
-Add the root package to `pubspec.yaml`:
 
 ```yaml
 dependencies:
   flutter_inappwebview_forge: ^2.1.80
 ```
 
-Then fetch packages:
-
 ```sh
 flutter pub get
 ```
 
-If the application needs a platform channel or plugin before `runApp`,
-initialize Flutter bindings first:
-
 ```dart
-void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MyApp());
-}
+import 'package:flutter_inappwebview_forge/flutter_inappwebview_forge.dart';
 ```
 
-The endorsed platform packages are selected through Flutter's federated
-plugin mechanism. They normally do not need to be added manually.
+The platform packages are endorsed, so they are added automatically. Do not
+depend on `flutter_inappwebview` and `flutter_inappwebview_forge` in the same
+app.
+
+Requirements: Dart `^3.8.0`, Flutter `>=3.41.0`, Android API 24+, iOS 15+,
+macOS 10.14+. The plugin is developed and tested on Flutter 3.50 stable. See
+the [Platform guide](platforms.md) for Windows, Linux, and Web.
 
 ## First WebView
 
@@ -55,17 +29,29 @@ plugin mechanism. They normally do not need to be added manually.
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview_forge/flutter_inappwebview_forge.dart';
 
-class BrowserPage extends StatelessWidget {
+class BrowserPage extends StatefulWidget {
   const BrowserPage({super.key});
+
+  @override
+  State<BrowserPage> createState() => _BrowserPageState();
+}
+
+class _BrowserPageState extends State<BrowserPage> {
+  InAppWebViewController? _controller;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: InAppWebView(
-          initialUrlRequest: URLRequest(
-            url: WebUri('https://example.com'),
-          ),
+          initialUrlRequest: URLRequest(url: WebUri('https://example.com')),
+          onWebViewCreated: (controller) => _controller = controller,
+          onLoadStop: (controller, url) => debugPrint('Loaded: $url'),
+          onReceivedError: (controller, request, error) {
+            if (request.isForMainFrame ?? false) {
+              debugPrint('Error: ${error.description}');
+            }
+          },
         ),
       ),
     );
@@ -73,124 +59,42 @@ class BrowserPage extends StatelessWidget {
 }
 ```
 
-For callbacks, remove `const` and add handlers such as `onWebViewCreated`
-and `onLoadStop`. Prefer `onReceivedError` over the deprecated `onLoadError`.
-See [Deprecated APIs](deprecated-api.md) when migrating older Options or
-platform-prefixed callback names.
+Two rules prevent most problems:
+
+- Keep the controller in `State`. Rebuilding the widget is fine; the native
+  WebView is not recreated.
+- Do not call controller methods before `onWebViewCreated`.
+
+## Use the controller
 
 ```dart
-InAppWebView(
-  initialUrlRequest: URLRequest(
-    url: WebUri('https://example.com'),
-  ),
-  onWebViewCreated: (controller) {
-    // Keep this controller if the screen needs to issue commands later.
-  },
-  onLoadStop: (controller, url) {
-    debugPrint('Loaded: $url');
-  },
-);
-```
-
-## Navigation commands
-
-The controller exposes navigation and JavaScript operations after
-`onWebViewCreated`:
-
-```dart
-late InAppWebViewController controller;
-
-InAppWebView(
-  onWebViewCreated: (value) => controller = value,
-);
-
-// Later:
-await controller.loadUrl(
+await _controller?.loadUrl(
   urlRequest: URLRequest(url: WebUri('https://example.com/next')),
 );
-await controller.goBack();
-final currentUrl = await controller.getUrl();
+
+if (await _controller?.canGoBack() ?? false) {
+  await _controller!.goBack();
+}
+
+final title = await _controller?.evaluateJavascript(source: 'document.title');
 ```
 
-Do not issue commands before the controller has been created. Navigation
-callbacks may be delivered more than once during redirects, so use the URL
-and your own state to identify the terminal page you need.
+Navigation callbacks can fire more than once during redirects. Results can be
+`null` (for example before the first load, or for cross-origin content on
+Web), so handle `null`.
 
-## Mute, visual state, and native extras
+## Platform setup
 
-Gate platform-specific controller APIs with a runtime check. A missing
-feature should leave the WebView usable:
+### Android
 
-```dart
-if (InAppWebViewController.isMethodSupported(
-  PlatformInAppWebViewControllerMethod.setAudioMuted,
-)) {
-  await controller.setAudioMuted(muted: true);
-}
-
-if (InAppWebViewController.isMethodSupported(
-  PlatformInAppWebViewControllerMethod.postVisualStateCallback,
-)) {
-  await controller.postVisualStateCallback();
-}
-```
-
-`onVisualStateReady` reports when Android has a first paintable frame.
-`navigate` and `prerenderUrl` use AndroidX WebKit 1.15+ when
-`WebViewFeature.NAVIGATION_LISTENER` or `WebViewFeature.PRERENDER_URL` is
-present; otherwise `navigate` falls back to `loadUrl`.
-
-```dart
-if (InAppWebViewController.isMethodSupported(
-  PlatformInAppWebViewControllerMethod.navigate,
-)) {
-  await controller.navigate(
-    url: WebUri('https://example.com/next'),
-    replaceHistory: true,
-    headers: {'X-App-Session': sessionId},
-  );
-}
-
-if (InAppWebViewController.isMethodSupported(
-  PlatformInAppWebViewControllerMethod.saveStateWithOptions,
-)) {
-  final state = await controller.saveStateWithOptions(
-    maxSizeBytes: 512 * 1024,
-    includeForwardHistory: false,
-  );
-  debugPrint('saved ${state?.length ?? 0} bytes');
-}
-```
-
-On iOS/macOS 26+, `fetchWebViewData` / `restoreWebViewData` can snapshot
-session storage, and `isBlockedByScreenTime` reports Screen Time blocking.
-Check `InAppWebViewController.isMethodSupported` before calling them. See
-[Feature guide](features.md) and [Examples and recipes](examples.md) for
-downloads, cookie observers, find, BFCache, and profile preconnect.
-
-## Android setup
-
-The host application must allow network access:
+Allow network access in `android/app/src/main/AndroidManifest.xml`:
 
 ```xml
-<!-- android/app/src/main/AndroidManifest.xml -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.INTERNET" />
-
-    <application
-        android:label="my_app"
-        android:name="${applicationName}">
-        <!-- Flutter's v2 embedding is required by modern Flutter projects. -->
-        <meta-data
-            android:name="flutterEmbedding"
-            android:value="2" />
-    </application>
-</manifest>
+<uses-permission android:name="android.permission.INTERNET" />
 ```
 
-Use an AndroidX project and keep `minSdkVersion` at least `24`. For cleartext
-HTTP, prefer a scoped network security configuration instead of enabling
-cleartext traffic for every domain:
+`minSdkVersion` must be 24 or higher. For plain `http` URLs, allow cleartext
+traffic only for the domains that need it:
 
 ```xml
 <!-- android/app/src/main/res/xml/network_security_config.xml -->
@@ -201,23 +105,17 @@ cleartext traffic for every domain:
 </network-security-config>
 ```
 
-Reference it from the `<application>` element only for builds that genuinely
-need that development endpoint:
-
 ```xml
-<application
-    android:networkSecurityConfig="@xml/network_security_config">
-</application>
+<application android:networkSecurityConfig="@xml/network_security_config">
 ```
 
-Camera, microphone, media capture, downloads, and file uploads require the
-host app to declare and request the corresponding Android permissions. The
-plugin cannot grant a missing application permission at runtime.
+Camera, microphone, and file upload need the matching manifest permissions in
+your app. The plugin cannot add them at runtime.
 
-## iOS setup
+### iOS
 
-The iOS implementation uses `WKWebView`. For HTTP content, configure ATS for
-the smallest possible domain scope in the application `Info.plist`:
+For plain `http` URLs, add an ATS exception for that domain only, not a global
+one:
 
 ```xml
 <key>NSAppTransportSecurity</key>
@@ -235,37 +133,27 @@ the smallest possible domain scope in the application `Info.plist`:
 </dict>
 ```
 
-Camera and microphone features also need usage descriptions:
+Pages that use the camera or microphone need `NSCameraUsageDescription` and
+`NSMicrophoneUsageDescription` in `Info.plist`.
 
-```xml
-<key>NSCameraUsageDescription</key>
-<string>Camera access is required for document capture.</string>
-<key>NSMicrophoneUsageDescription</key>
-<string>Microphone access is required for media capture.</string>
-```
+### macOS
 
-Do not disable ATS globally just to make one development URL work. Verify
-scene transitions, keyboard behavior, popup windows, and WebKit process
-termination on the iOS versions you support.
+In Xcode, enable **Outgoing Connections (Client)** under the App Sandbox
+capability of the Runner target.
 
-## macOS setup
+### Windows
 
-Enable the App Sandbox capability and allow `Outgoing Connections (Client)`
-for network WebViews. The setting belongs to the application target in Xcode,
-not to the Dart widget. Validate the selected WebKit data store and persistent
-container behavior if the app uses multiple profiles.
+Install the WebView2 runtime on the target machine, and have the NuGet CLI on
+`PATH` when you build.
 
-## Windows setup
+### Linux
 
-Windows uses WebView2. Install the WebView2 runtime on the target machine and
-make the NuGet CLI available on `PATH` when building the native example or
-application. The runtime version is independent of the Flutter package
-version, so record it when diagnosing a Windows-only issue.
+Install the WPE WebKit development packages. The package list is in the
+[Platform guide](platforms.md#linux).
 
-## Web setup
+### Web
 
-The Web implementation uses an iframe. Include the plugin support script in
-the application's `web/index.html` when the integration requires it:
+The WebView is an iframe. Add the support script to `web/index.html`:
 
 ```html
 <script
@@ -274,32 +162,33 @@ the application's `web/index.html` when the integration requires it:
 </script>
 ```
 
-The exact asset URL can change with the Flutter web asset layout; inspect the
-generated `build/web/assets` directory if the script is served from a custom
-base path. Cross-origin iframe documents remain subject to browser same-origin
-rules. If Flutter widgets are placed over an iframe and stop receiving
-pointer events, use a pointer-interception solution appropriate for the host
-application.
+If the app is served from a sub-path, check the real asset path under
+`build/web/assets`. Cross-origin pages cannot be read or scripted from the
+app.
 
-## Bundle local assets
+## Load local files
 
-Local HTML, CSS, JavaScript, and images must be declared in the application
-`pubspec.yaml`:
+Declare the files in `pubspec.yaml`:
 
 ```yaml
 flutter:
   assets:
     - assets/website/
-    - assets/images/logo.png
 ```
 
-Then load the entry document with the controller:
+Then load the entry page:
 
 ```dart
-await controller.loadFile(
-  assetFilePath: 'assets/website/index.html',
-);
+InAppWebView(initialFile: 'assets/website/index.html')
 ```
 
-Keep relative links inside the declared asset directory. See [Examples and
-recipes](examples.md) for `loadData` and local asset examples.
+Pages that need a real `http://` origin can be served with
+[`InAppLocalhostServer`](features.md#serve-local-files-over-http).
+
+## Next steps
+
+- [Using InAppWebView](in-app-webview.md): settings, JavaScript, and the
+  bridge.
+- [Examples](examples.md): copyable screens and recipes.
+- [Lifecycle and performance](lifecycle-and-performance.md): keep a WebView
+  alive across routes.

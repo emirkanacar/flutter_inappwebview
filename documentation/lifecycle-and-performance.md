@@ -1,87 +1,63 @@
 # Lifecycle and performance
 
-## WebView ownership
+A native WebView is expensive to create, and a new one starts with an empty
+page, JavaScript state, and scroll position. Most performance problems come
+from recreating it by accident.
 
-There are three useful ownership patterns:
+## Who owns the native WebView
 
-| Pattern | Use case | Native WebView lifetime |
+| Pattern | Use it when | The native WebView lives until |
 | --- | --- | --- |
-| Normal `InAppWebView` | One screen owns the WebView | Ends when the widget/controller is disposed |
-| `InAppWebViewKeepAlive` | Temporary widget detach or route replacement | Retained across reattachment |
-| `InAppWebViewPreloader` | Known destination that should open faster | Starts headless, then transfers to inline |
+| Plain `InAppWebView` | One screen owns the page | The widget is disposed |
+| `InAppWebViewKeepAlive` | The widget is removed and later shown again | You call `disposeKeepAlive` |
+| `InAppWebViewPreloader` | You know the page before the route opens | You call `dispose` on the preloader |
 
-The owner must be created outside `build()`. A Flutter rebuild must not be
-treated as a request to create a new native WebView.
+Create keep-alive and preloader objects outside `build()`, for example in
+`initState` or in a service object. A rebuild must never create a new one.
 
-## Safe lifecycle sequence
+## Keep a WebView across route changes
 
-```text
-create -> prepare -> attach -> ready -> detach/retain -> reattach -> dispose
+```dart
+class AccountWebView {
+  final keepAlive = InAppWebViewKeepAlive();
+
+  Widget build() => InAppWebView(
+    keepAlive: keepAlive,
+    initialUrlRequest: URLRequest(url: WebUri('https://example.com/account')),
+  );
+
+  Future<void> dispose() => InAppWebViewController.disposeKeepAlive(keepAlive);
+}
 ```
 
-Dispose is idempotent. Once disposal begins, new events and asynchronous
-operations should not be sent to the native WebView. Pending callbacks keep
-their existing result contract and complete once.
+When the widget comes back with the same `keepAlive`, it shows the same
+native WebView, with its page and scroll position. Call `disposeKeepAlive`
+when the feature is finished; until then the WebView keeps its memory.
 
-## Avoiding cold starts
+To open a page before its route is shown, use
+[Preload and reuse](preload-and-reuse.md).
 
-- Keep `InAppWebViewKeepAlive` stable while a screen is temporarily removed.
-- Use `InAppWebViewPreloader` when the destination and initial settings are
-  known before navigation.
-- Keep the initial settings stable; changing profile, container, incognito,
-  or data-store settings usually requires a new native WebView.
-- Do not clear cache or cookies as a generic performance workaround.
-- Do not reload a page merely because the Flutter widget rebuilt.
+## Disposal
 
-## Event pressure
-
-Scroll, progress, JavaScript bridge, and WebMessage callbacks can be high
-frequency. Application callbacks should avoid expensive synchronous work,
-large map copies, and unnecessary state updates. Coalesce UI updates when the
-application only needs the latest value.
-
-## Memory trade-off
-
-Retaining a WebView preserves page state but also retains its renderer,
-JavaScript context, callbacks, and data-store references. Keep only the
-WebViews that the user is likely to revisit. Always dispose retained instances
-when the owning feature or session ends.
+`dispose` and `disposeKeepAlive` are safe to call more than once. Do not use
+a controller after its WebView has been disposed.
 
 ## Performance checklist
 
-- Measure release/profile builds, not only debug builds.
-- Record the Android WebView provider or iOS version with measurements.
-- Measure first usable frame separately from `onLoadStop`.
-- Test repeated attach/detach and dispose/recreate cycles.
-- Check memory after navigation to a heavy page and after disposal.
-- Treat provider, renderer, and OS behavior as separate from Flutter widget
-  rebuild performance.
+- Measure profile or release builds on a real device, not debug builds.
+- Do not reload the page because the widget rebuilt.
+- Do not clear cache or cookies to "speed up" a WebView; it makes the next
+  load slower and logs users out.
+- Keep settings that select storage (`incognito`, `containerId`) stable; a
+  change needs a new WebView.
+- Callbacks such as `onScrollChanged`, `onProgressChanged`, and bridge
+  handlers can fire often. Keep them cheap and avoid a `setState` on every
+  call.
+- Each retained WebView keeps a renderer and its memory. Keep only those the
+  user is likely to return to.
+- `onLoadStop` is not "page ready" for single-page apps. Use
+  [`PageSettledObserver`](features.md#know-when-a-page-has-really-finished).
 
-## Android BFCache and state snapshots
-
-BFCache reduces back-navigation latency when the provider supports it. Tune
-timeout and page count together with `backForwardCacheEnabled`:
-
-```dart
-InAppWebViewSettings(
-  backForwardCacheEnabled: true,
-  backForwardCacheTimeoutSeconds: 90,
-  backForwardCacheMaxPagesInCache: 5,
-)
-```
-
-For process restoration without reloading HTML, prefer `saveStateWithOptions`
-when available and restore before the WebView builds a conflicting history
-list:
-
-```dart
-final state = await controller.saveStateWithOptions(
-  maxSizeBytes: 256 * 1024,
-  includeForwardHistory: false,
-);
-// Later, on a fresh WebView or before further navigation:
-await controller.restoreState(state!);
-```
-
-Measure memory alongside latency; retained BFCache entries and saved bundles
-both consume device resources.
+Android-only tools for faster back navigation and state restore (BFCache
+depth, `saveStateWithOptions`, first-paint callbacks) are in the
+[Platform guide](platforms.md#android).

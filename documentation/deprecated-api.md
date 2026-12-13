@@ -1,13 +1,12 @@
 # Deprecated APIs
 
-The 5.x `Options` classes, platform-prefixed callbacks, and `IOS*`/`Android*`
-type names remain in the public Dart API as compatibility shims. New code
-should use the current names in this table. Removing a shim is a major-version
-breaking change; MethodChannel names, payload keys, and native fallbacks stay
-in place until that decision is explicit.
+The old `*Options` classes, `android*`/`ios*` callbacks, and `IOS*`/`Android*`
+type names still compile, so existing code keeps working. They will be
+removed in a future major version. Use the current names below in new code;
+the analyzer shows a `deprecated_member_use` warning for each old name.
 
-`shouldAllowDeprecatedTLS` is not a deprecated API. The name refers to TLS 1.0
-and 1.1 connections.
+`shouldAllowDeprecatedTLS` is not deprecated; the name refers to TLS 1.0 and
+1.1.
 
 ## Options to Settings
 
@@ -29,7 +28,7 @@ InAppWebView(
 )
 ```
 
-## Common before/after snippets
+## Before and after
 
 ### Error callbacks
 
@@ -127,18 +126,6 @@ await InAppWebViewController.clearAllCache();
 | `setOptions` / `getOptions` on controller | `setSettings` / `getSettings` |
 | `tRexRunnerHtml` / `tRexRunnerCss` on controller | static `tRexRunnerHtml` / `tRexRunnerCss` on `InAppWebViewController` |
 
-## Platform-specific APIs that are not deprecated
-
-Some similarly named methods target different engines. Use runtime checks instead
-of assuming one name works everywhere:
-
-| API | Platform | Notes |
-| --- | --- | --- |
-| `setAudioMuted` / `isAudioMuted` | Android, iOS, macOS | AndroidX / WebKit media suspension |
-| `setMuted` / `isMuted` | Linux WPE | WebKit mute for WPE WebView |
-| `navigate` | Android primary | Falls back to `loadUrl` when NavigationParameters is unavailable |
-| `saveStateWithOptions` | Android primary | Delegates to `saveState` when options are unsupported |
-
 ## Settings fields that remain for compatibility
 
 | Deprecated setting | Current guidance |
@@ -152,31 +139,7 @@ of assuming one name works everywhere:
 `AndroidWebViewFeature`, `IOSWKNavigationType`, and the same pattern for other
 enums) map 1:1 to the unprefixed type. Use the unprefixed name in new code.
 
-## Native SDK deprecations that stay on purpose
+## Android file access
 
-Android declares `minSdkVersion 24` (raised from 19 in 2.1.77). The native
-branches that only ran below API 24 (for example `CookieSyncManager` and the
-pre-Lollipop file chooser) have been removed in the next Android release; this
-does not change the Dart API, the channel contract, or behavior on API 24+.
-The remaining WebView, print, fullscreen, `forceDark`, and `saveFormData` call
-sites are still isolated with file-level deprecation suppressions until a
-behavior-preserving replacement is chosen. See the `#2641` and `#2685` record in
-[`docs/known-issues.md`](https://github.com/emirkanacar/flutter_inappwebview/blob/master/docs/known-issues.md)
-in the repository engineering docs.
-
-`allowUniversalAccessFromFileURLs=true` remains on the Dart settings object
-for federated compatibility, but Android ignores `true` at the native
-boundary. Use `WebViewAssetLoader` or a controlled HTTPS origin for local
-resources.
-
-Linux maps `WKWebsiteDataTypeWebSQLDatabases` to local storage because WPE
-does not provide WebSQL.
-
-## Analyzer notes
-
-The plugin packages ignore `deprecated_member_use` so the shims can keep
-calling each other. Host applications that do not ignore those lints will see
-warnings until they migrate to the current names.
-
-The engineering sequence, minSdk gate, and major-version removal rule are in
-the [Deprecated API migration plan](https://github.com/emirkanacar/flutter_inappwebview/blob/master/docs/deprecated-api-migration-plan.md).
+`allowUniversalAccessFromFileURLs: true` is ignored on Android. Serve local
+files with `InAppLocalhostServer` or from an HTTPS origin you control.

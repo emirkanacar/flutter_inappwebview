@@ -1,13 +1,16 @@
 # flutter_inappwebview_forge_windows
 
-The Windows WebView2 implementation of [`flutter_inappwebview_forge`](https://pub.dev/packages/flutter_inappwebview_forge).
+The Windows WebView2 implementation of
+[`flutter_inappwebview_forge`](https://pub.dev/packages/flutter_inappwebview_forge).
 
-## Usage
+You do not need to add this package to `pubspec.yaml`. Depend on
+[`flutter_inappwebview_forge`](https://pub.dev/packages/flutter_inappwebview_forge)
+and this implementation is included automatically. Add it only if you import
+its platform-specific APIs directly.
 
-This package is [endorsed](https://flutter.dev/docs/development/packages-and-plugins/developing-packages#endorsed-federated-plugin),
-which means you can simply use `flutter_inappwebview_forge`
-normally. This package will be automatically included in your app when you do,
-so you do not need to add it to your `pubspec.yaml`.
+## Requirements
 
-However, if you `import` this package to use any of its APIs directly, you
-should add it to your `pubspec.yaml` as usual.
+- The WebView2 runtime on the target machine
+- The NuGet CLI on `PATH` when building
+
+Platform notes: [Platform guide](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/platforms.md#windows).

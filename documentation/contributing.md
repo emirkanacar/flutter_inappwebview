@@ -1,80 +1,31 @@
 # Contributing
 
-## Repository layout
+Bug reports and pull requests are welcome at
+[github.com/emirkanacar/flutter_inappwebview](https://github.com/emirkanacar/flutter_inappwebview).
+For a bug report, include the details listed in
+[Troubleshooting](troubleshooting.md#reporting-a-bug).
 
-- `flutter_inappwebview_forge/` owns the public Dart API and example app.
-- `flutter_inappwebview_forge_platform_interface/` owns shared contracts,
-  types, serializers, and capability metadata.
-- Platform packages own native lifecycle, rendering, permissions, and
-  platform-specific behavior.
-- `documentation/` contains user-facing guides.
-- `docs/` contains engineering plans, triage records, and validation notes.
+Before you change code, read:
 
-## Making a behavior change
+- [`AGENTS.md`](https://github.com/emirkanacar/flutter_inappwebview/blob/master/AGENTS.md):
+  package layout, compatibility rules, and the review checklist.
+- [`docs/development.md`](https://github.com/emirkanacar/flutter_inappwebview/blob/master/docs/development.md):
+  setup, commands, tests, and the documentation site.
 
-1. Confirm the correct federated layer.
-2. Preserve public Dart APIs and MethodChannel names unless a breaking change
-   is intentional.
-3. Trace both Dart and native sides of the callback and lifecycle path.
-4. Add a focused regression test before changing a workaround or lifecycle
-   rule.
-5. Run the affected package tests, formatting, and native build checks.
-6. Update the package changelog and the relevant engineering record.
-7. Mark device/provider validation separately from source validation.
-
-Generated files must be regenerated rather than edited by hand. Native
-callbacks and channel inputs are nullable and may arrive after renderer,
-window, or process failure; cleanup paths must remain idempotent.
-
-## Documentation changes
-
-Use `documentation/` when the change affects application developers:
-
-- add a short example;
-- explain platform limitations;
-- describe lifecycle and ownership rules;
-- include the failure mode and the safe fallback;
-- map deprecated Options, prefixed callbacks, and type aliases to current names.
-- name deprecated symbols in the affected package changelog when they are
-  documented, redirected, or later removed.
-
-Use `docs/` when the change records implementation evidence, issue triage,
-performance measurements, migration decisions, or release validation.
-
-## Documentation site
-
-Install the site dependency once:
+The short version, from the repository root:
 
 ```sh
-npm install --prefix documentation
+flutter pub get
+flutter analyze --no-pub
+flutter test --no-pub
 ```
 
-Start the local VitePress site. The first run generates the Dart API
-reference when `documentation/public/api/` is missing:
+The repository is developed on Flutter 3.50.3. FVM is optional: `.fvmrc`
+pins that version, so with FVM run `fvm use` once and prefix the commands
+with `fvm`.
 
-```sh
-npm run docs:site:dev
-```
+Native changes also need a build of the platform's example app, and
+keyboard, fullscreen, or renderer changes need a real device.
 
-Generate the Dart API reference and build the complete static site. The
-documentation package runs the API generator before VitePress automatically:
-
-```sh
-npm run docs:site:build
-```
-
-The API output under `documentation/public/api/` is generated content. Do not
-edit or commit it; update the Dart `///` comments and regenerate instead.
-
-## Checks
-
-From the repository root:
-
-```sh
-fvm flutter analyze --no-pub
-fvm flutter test --no-pub
-git diff --check
-```
-
-Choose native and device checks according to the affected platform. Do not
-claim a physical-device or provider result from a Dart-only test.
+Guides for app developers go in `documentation/`. Engineering records
+(issue triage, validation status, plans) go in `docs/`.

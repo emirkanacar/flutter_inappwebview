@@ -1,18 +1,16 @@
 # flutter_inappwebview_forge_ios
 
-The Apple iOS WKWebView implementation of [`flutter_inappwebview_forge`](https://pub.dev/packages/flutter_inappwebview_forge).
+The iOS `WKWebView` implementation of
+[`flutter_inappwebview_forge`](https://pub.dev/packages/flutter_inappwebview_forge).
 
-## Usage
-
-This package is [endorsed](https://flutter.dev/docs/development/packages-and-plugins/developing-packages#endorsed-federated-plugin),
-which means you can simply use `flutter_inappwebview_forge`
-normally. This package will be automatically included in your app when you do,
-so you do not need to add it to your `pubspec.yaml`.
-
-However, if you `import` this package to use any of its APIs directly, you
-should add it to your `pubspec.yaml` as usual.
+You do not need to add this package to `pubspec.yaml`. Depend on
+[`flutter_inappwebview_forge`](https://pub.dev/packages/flutter_inappwebview_forge)
+and this implementation is included automatically. Add it only if you import
+its platform-specific APIs directly.
 
 ## Requirements
 
-- iOS 15.0 or newer
-- Flutter 3.41.0 or newer (SwiftPM `FlutterFramework` dependency)
+- iOS 15.0
+- Flutter 3.41 (the Swift package depends on `FlutterFramework`)
+
+Platform notes: [Platform guide](https://github.com/emirkanacar/flutter_inappwebview/blob/master/documentation/platforms.md#ios-and-macos).

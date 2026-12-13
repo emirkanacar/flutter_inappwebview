@@ -13,7 +13,7 @@ You are an expert Flutter and Dart plugin developer working on this federated We
 | Aspect | Details |
 |--------|---------|
 | Languages | Dart, Java (Android), Swift/Obj-C (iOS/macOS), C++ (Windows/Linux), JavaScript (Web) |
-| Framework | Flutter ≥3.32.0, Dart SDK ^3.8.0 |
+| Framework | Flutter ≥3.32.0 (≥3.41.0 for root, iOS, macOS), Dart SDK ^3.8.0; developed and tested on Flutter 3.50.3 |
 | Build Tools | `flutter`, `dart`, `build_runner`, npm scripts |
 
 ---
