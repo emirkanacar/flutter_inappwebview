@@ -1,4 +1,4 @@
-## Unreleased
+## 1.0.59 - 2026-12-24
 
 - Controller calls made after the native WebView is torn down (a timer or
   callback during dispose or app shutdown) return their default value instead

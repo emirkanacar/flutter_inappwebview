@@ -4,7 +4,7 @@
 
 ```yaml
 dependencies:
-  flutter_inappwebview_forge: ^2.1.80
+  flutter_inappwebview_forge: ^2.1.81
 ```
 
 ```sh

@@ -1,4 +1,4 @@
-## Unreleased
+## 2.1.81 - 2026-12-24
 
 - iOS: no more "Completion handler ... was not called" crash when a Dart reply never arrives, for example during app shutdown ([Forge #31](https://github.com/emirkanacar/flutter_inappwebview/issues/31)).
 - iOS, macOS: a download is cancelled instead of left unanswered when its WebView is closed before `onDownloadStarting` replies.

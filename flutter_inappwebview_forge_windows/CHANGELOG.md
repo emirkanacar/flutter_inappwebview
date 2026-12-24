@@ -1,4 +1,4 @@
-## Unreleased
+## 1.0.18 - 2026-12-24
 
 - The plugin builds without compiler or CMake warnings: member-shadowing
   names renamed, `std::getenv` replaced with `_dupenv_s`, an explicit status

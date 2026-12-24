@@ -1,4 +1,4 @@
-## Unreleased
+## 2.1.39 - 2026-12-24
 
 - A download whose WebView is released before `onDownloadStarting` replies is
   now cancelled. Before, WebKit's completion handler was never called.

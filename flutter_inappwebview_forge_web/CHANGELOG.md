@@ -1,4 +1,4 @@
-## Unreleased
+## 1.0.6 - 2026-12-24
 
 - `loadData` and `initialData` load HTML through the iframe `srcdoc`
   instead of a `data:` URI ([#2792](https://github.com/pichillilorenzo/flutter_inappwebview/pull/2792)). The opaque `data:` origin made

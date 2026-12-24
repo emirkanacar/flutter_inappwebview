@@ -3,6 +3,38 @@
 Highlights for app developers. Every change is listed in the
 [package changelog](https://github.com/emirkanacar/flutter_inappwebview/blob/master/flutter_inappwebview_forge/CHANGELOG.md).
 
+## 2.1.81 - 2026-12-24
+
+Includes everything listed under 2.1.80, which was not published on pub.dev.
+
+- iOS: no more "Completion handler ... was not called" crash when a Dart reply
+  never arrives, for example while the app goes to the background
+  ([Forge #31](https://github.com/emirkanacar/flutter_inappwebview/issues/31),
+  fixed by [@josephcavanna](https://github.com/josephcavanna)). JavaScript
+  panels and closed downloads are always answered as well (also on macOS).
+- New Dart helpers: `InAppWebViewCrashRecovery`, `InAppWebViewNavigationGuard`,
+  `InAppWebViewAutoHeight`, `NetworkActivityObserver`,
+  `JavaScriptErrorObserver`, and `PageSettledObserver`.
+- `takeScreenshot` accepts a `ScreenshotCancellationSignal`; Android adds
+  `drawScaled` and `usePixelCopy`, which captures playing video.
+- JavaScript handlers can return `JavaScriptHandlerJsonResult`. Handler results
+  are parsed as JSON instead of run as code.
+- iOS, macOS, and Linux: content blockers fail closed. Invalid rules stop
+  loading instead of running the page unblocked.
+- iOS: `isLockdownModeEnabled: false` no longer freezes the app on iOS 27.
+- Android: safer dispose, renderer-crash, and JavaScript dialog handling.
+- Windows: many controller methods work instead of throwing
+  `MissingPluginException`; fixes for app quit, KeepAlive reattach, focus on
+  click, and malformed channel arguments.
+- Linux and Windows: fix app builds failing at CMake generation.
+- Web: compiled JS and Wasm builds no longer fail with
+  `LateInitializationError`. HTML from `loadData`/`initialData` is now
+  same-origin with the app by default: load untrusted HTML with an
+  `iframeSandbox` that leaves out `Sandbox.ALLOW_SAME_ORIGIN`.
+- Requires Flutter 3.41.0 or newer.
+- Ships with platform-interface 1.1.25, Android 1.0.59, iOS 2.1.39,
+  macOS 1.1.14, Windows 1.0.18, Linux 1.0.11, and Web 1.0.6.
+
 ## 2.1.80 - 2026-11-14
 
 - `WebStorageManager.deleteBrowsingData()` and

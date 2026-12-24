@@ -1,4 +1,4 @@
-## Unreleased
+## 1.1.25 - 2026-12-24
 
 - List Windows as supported for `injectJavascriptFileFromUrl`, `clearCache`,
   `zoomBy`, `getSelectedText`, `saveWebArchive`, `canScrollVertically`,

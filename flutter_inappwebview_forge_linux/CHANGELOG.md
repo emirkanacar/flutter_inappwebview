@@ -1,4 +1,4 @@
-## Unreleased
+## 1.0.11 - 2026-12-24
 
 - Content blockers fail closed: a rule change adds the new filter before
   removing the old one, a failed compile keeps the previous rules, and the
