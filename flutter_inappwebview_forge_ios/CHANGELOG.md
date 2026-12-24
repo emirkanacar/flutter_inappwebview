@@ -1,5 +1,10 @@
 ## Unreleased
 
+- A WebKit decision whose Dart reply never arrives (for example when the app
+  goes to the background or the engine is torn down) now gets its default
+  answer. Before, the app crashed with `NSInternalInconsistencyException:
+  Completion handler ... was not called`, for example from
+  `didReceiveAuthenticationChallenge` ([Forge #31](https://github.com/emirkanacar/flutter_inappwebview/issues/31)).
 - `ProxyController.setProxyOverride` now reaches incognito and container
   WebViews and WebViews with `sharedCookiesEnabled` created after the call
   (iOS 17+). A WebView's own `proxySettings` is no longer lost when

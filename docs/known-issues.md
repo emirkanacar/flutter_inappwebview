@@ -15,6 +15,33 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-23 iOS completion handler not called when a reply never arrives (Forge #31)
+
+Forge-repository issue [Forge #31](https://github.com/emirkanacar/flutter_inappwebview/issues/31), not a CSV record. iOS 2.1.37 crashes in production
+with `NSInternalInconsistencyException: Completion handler passed to
+-[InAppWebView webView:didReceiveAuthenticationChallenge:completionHandler:]
+was not called`, reported with the app going to the background.
+
+Root cause: the callback classes in `WebViewChannelDelegate.swift` fall back
+to their default behaviour in `deinit` when no reply arrived. They called
+`self.defaultBehaviour(nil)`, but the `defaultBehaviour` getter in
+`CallbackResult.swift` returns a closure that captures `self` weakly. During
+`deinit` that reference is already `nil`, so nothing ran and WebKit's
+completion handler was released without being called.
+
+Fix: the 12 `deinit` blocks call `completeDefaultBehaviour(nil)` directly. It
+is idempotent, so a callback that was already answered is not answered again.
+macOS is not affected: its `CallbackResult` stores the closure.
+
+Evidence: `Tests/CallbackResultTests.swift` (3 tests: no reply, reply,
+explicit default) runs the real `CallbackResult` and `BaseCallbackResult`.
+`tool/run_ios_native_lifecycle_tests.sh` runs it and also fails if a `deinit`
+in `WebViewChannelDelegate.swift` calls `defaultBehaviour(nil)`; that check
+failed before the fix and passes after it. The iOS example builds for the
+Simulator (Xcode 27.2, Flutter 3.50.1).
+
+Remaining gap: the crash is a race and was not reproduced on a device.
+
 ## 2026-12-12 Full Windows diagnostics run and headless transfer
 
 `tool/run_windows_diagnostics.ps1` with the build-warning changes in the

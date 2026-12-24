@@ -938,7 +938,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
 
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
 
@@ -989,7 +989,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     
@@ -1015,7 +1015,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     
@@ -1041,7 +1041,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     
@@ -1112,7 +1112,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     
@@ -1133,7 +1133,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
 
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
 
@@ -1166,7 +1166,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     
@@ -1221,7 +1221,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     
@@ -1253,7 +1253,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     
@@ -1285,7 +1285,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     
@@ -1374,7 +1374,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     
@@ -1398,7 +1398,7 @@ public class WebViewChannelDelegate: ChannelDelegate {
         }
         
         deinit {
-            self.defaultBehaviour(nil)
+            completeDefaultBehaviour(nil)
         }
     }
     

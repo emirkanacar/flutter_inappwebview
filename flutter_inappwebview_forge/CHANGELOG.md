@@ -1,5 +1,6 @@
 ## Unreleased
 
+- iOS: no more "Completion handler ... was not called" crash when a Dart reply never arrives, for example during app shutdown ([Forge #31](https://github.com/emirkanacar/flutter_inappwebview/issues/31)).
 - Windows: the plugin builds without compiler or CMake warnings ([#2691](https://github.com/pichillilorenzo/flutter_inappwebview/issues/2691)).
 - Windows: a reattached `InAppWebViewKeepAlive` WebView no longer crashes on the next controller call and stays retained after later detaches; `getZoomScale` reports the zoom after `zoomBy`.
 - Windows: malformed method-channel arguments return `invalid_arguments` instead of crashing; `disableContextMenu` is honored with a `ContextMenu`; `InAppWebViewNavigationGuard` sees link activations and `tel:`/app-scheme launches. `InAppWebViewCrashRecovery` restores only the URL on Windows (no scroll events).
