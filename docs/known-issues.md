@@ -15,6 +15,24 @@ The confidence labels below describe the evidence available during this review:
 
 For the active backlog, priorities, work packages, and acceptance criteria, see the [open work plan](open-work-plan.md). For locally implemented issues that still need real device, provider, browser, native, or artifact tests, see [runtime-validation-pending.md](runtime-validation-pending.md).
 
+## 2026-12-24 iOS and macOS download not answered after the WebView is released
+
+Found while reviewing the Forge #31 fix; no separate issue record.
+
+Root cause: in `handleNativeDownload` (`InAppWebView.swift`, iOS and macOS)
+the default behaviour and the Dart reply both called
+`self?.completeNativeDownload(...)`. If the WebView was released before the
+answer, WebKit's `decideDestinationUsing` completion handler was never called.
+
+Fix: both closures cancel the download with `completionHandler(nil)` when the
+WebView is gone.
+
+Evidence: `test/download_callback_source_test.dart` in the iOS and macOS
+packages fails before the fix and passes after it.
+
+Remaining gap: found by source review; no crash was observed, and the case was
+not run on a device.
+
 ## 2026-12-23 iOS completion handler not called when a reply never arrives (Forge #31)
 
 Forge-repository issue [Forge #31](https://github.com/emirkanacar/flutter_inappwebview/issues/31), not a CSV record. iOS 2.1.37 crashes in production

@@ -1525,7 +1525,13 @@ public class InAppWebView: WKWebView, WKUIDelegate,
         )
         let callback = WebViewChannelDelegate.DownloadStartCallback()
         callback.defaultBehaviour = { [weak self] (response: DownloadStartResponse?) in
-            self?.completeNativeDownload(
+            // WebKit requires an answer even when the WebView is gone.
+            guard let self = self else {
+                download.delegate = nil
+                completionHandler(nil)
+                return
+            }
+            self.completeNativeDownload(
                 download: download,
                 downloadId: downloadId,
                 response: response,
@@ -1533,7 +1539,12 @@ public class InAppWebView: WKWebView, WKUIDelegate,
             )
         }
         callback.nonNullSuccess = { [weak self] (response: DownloadStartResponse) in
-            self?.completeNativeDownload(
+            guard let self = self else {
+                download.delegate = nil
+                completionHandler(nil)
+                return false
+            }
+            self.completeNativeDownload(
                 download: download,
                 downloadId: downloadId,
                 response: response,

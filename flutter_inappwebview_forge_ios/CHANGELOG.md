@@ -1,5 +1,7 @@
 ## Unreleased
 
+- A download whose WebView is released before `onDownloadStarting` replies is
+  now cancelled. Before, WebKit's completion handler was never called.
 - A WebKit decision whose Dart reply never arrives (for example when the app
   goes to the background or the engine is torn down) now gets its default
   answer. Before, the app crashed with `NSInternalInconsistencyException:

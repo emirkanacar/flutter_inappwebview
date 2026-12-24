@@ -1,5 +1,7 @@
 ## Unreleased
 
+- A download whose WebView is released before `onDownloadStarting` replies is
+  now cancelled. Before, WebKit's completion handler was never called.
 - `ProxyController.setProxyOverride` now reaches incognito and container
   WebViews and WebViews with `sharedCookiesEnabled` created after the call
   (macOS 14+). A WebView's own `proxySettings` is no longer lost when
